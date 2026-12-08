@@ -3,16 +3,91 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My App</title>
+  <title>Your Trusty Alarm</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
-    <h1>My App</h1>
-    <p class="tagline">Built at the Computhink AI Coding Camp.</p>
+    <header class="app-header">
+      <section class="clock-card" aria-label="Current time">
+        <p class="section-label">Current time</p>
+        <div class="clock-details">
+          <time id="clock" class="clock" aria-live="off">--:--:--</time>
+          <time id="current-date" class="clock-date">---</time>
+        </div>
+      </section>
+      <div class="app-heading">
+        <h1>Your Trusty Alarm</h1>
+        <p class="tagline">Set an alarm and keep this page open to be notified when it is due.</p>
+      </div>
+      <aside class="ringtone-card">
+        <h2>Custom ringtones</h2>
+        <p class="ringtone-help">Record and save sounds here. Browser storage limits how many fit.</p>
+        <label for="custom-ringtone-name">Ringtone name</label>
+        <input id="custom-ringtone-name" type="text" maxlength="50" placeholder="e.g. Morning song">
+        <div class="ringtone-controls">
+          <button id="record-button" type="button">Record</button>
+          <button id="stop-button" type="button" hidden>Stop</button>
+          <button id="save-ringtone-button" type="button" disabled>Save</button>
+        </div>
+        <audio id="ringtone-preview" controls hidden></audio>
+        <ul id="custom-ringtone-list" class="custom-ringtone-list" aria-live="polite"></ul>
+        <p id="custom-ringtone-empty" class="custom-ringtone-empty">No saved recordings yet.</p>
+        <p id="ringtone-status" class="ringtone-status" role="status" aria-live="polite"></p>
+      </aside>
+    </header>
 
-    <!-- Your app goes here. Build it one Must at a time with Copilot. -->
+    <section class="alarm-card">
+      <h2>Add an alarm</h2>
+      <form id="alarm-form">
+        <div class="form-field">
+          <label for="alarm-name">Alarm</label>
+          <input id="alarm-name" name="alarm" type="text" maxlength="60" placeholder="e.g. Get ready" required>
+        </div>
+        <div class="form-field">
+          <label for="alarm-due">Due date and time</label>
+          <input id="alarm-due" name="due" type="datetime-local" required>
+        </div>
+        <p id="first-alarm-note" class="first-alarm-note">Your first alarm uses Soft chime. Ringtone choices appear after it is added.</p>
+        <fieldset class="ringtone-picker" hidden>
+          <legend>Choose one ringtone for this alarm</legend>
+          <p class="ringtone-help">Website ringtones are 5 seconds long. Preview them before choosing.</p>
+          <div class="tone-options">
+            <div class="tone-option">
+              <label><input type="radio" name="ringtone" value="soft-chime" checked required><span>Soft chime</span></label>
+              <button type="button" data-preview-ringtone="soft-chime">Preview</button>
+            </div>
+            <div class="tone-option">
+              <label><input type="radio" name="ringtone" value="double-beep" required><span>Double beep</span></label>
+              <button type="button" data-preview-ringtone="double-beep">Preview</button>
+            </div>
+            <div class="tone-option">
+              <label><input type="radio" name="ringtone" value="rising-steps" required><span>Rising steps</span></label>
+              <button type="button" data-preview-ringtone="rising-steps">Preview</button>
+            </div>
+            <div class="tone-option">
+              <label><input type="radio" name="ringtone" value="low-pulse" required><span>Low pulse</span></label>
+              <button type="button" data-preview-ringtone="low-pulse">Preview</button>
+            </div>
+            <div class="tone-option">
+              <label><input type="radio" name="ringtone" value="buzzy-rhythm" required><span>Buzzy rhythm</span></label>
+              <button type="button" data-preview-ringtone="buzzy-rhythm">Preview</button>
+            </div>
+          </div>
+          <div id="custom-ringtone-choices" class="tone-options" hidden></div>
+        </fieldset>
+        <button type="submit">Add</button>
+      </form>
+      <p id="app-status" class="app-status" role="status" aria-live="polite"></p>
+      <p id="alarm-alert" class="alarm-alert" role="alert" hidden></p>
+    </section>
+
+    <section class="alarms-section">
+      <h2>Your alarms</h2>
+      <ol id="alarm-list" class="alarm-list" aria-live="polite"></ol>
+      <p id="empty-message" class="empty-message">No alarms yet.</p>
+    </section>
   </main>
 
   <script src="script.js"></script>

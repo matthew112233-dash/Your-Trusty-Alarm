@@ -1,31 +1,478 @@
-/* How your app looks: colours, fonts, spacing. */
-
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   font-size: 18px;
   line-height: 1.5;
-  color: #1f2933;
-  background: #f5f7fa;
+  color: #183044;
+  background: #eef4f7;
 }
 
 main {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 24px 16px;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  padding: clamp(16px, 2.5vw, 32px);
+}
+
+.app-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(220px, 300px);
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.app-heading {
+  align-self: center;
+  min-width: 0;
 }
 
 h1 {
-  margin: 0 0 4px;
-  font-size: 2rem;
-  color: #12355b;
+  margin: 0;
+  color: #123b55;
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  line-height: 1.15;
 }
 
 .tagline {
-  margin: 0 0 24px;
-  color: #52606d;
+  margin: 5px 0 0;
+  color: #536b79;
+}
+
+.clock-card,
+.alarm-card,
+.ringtone-card,
+.alarms-section {
+  margin-top: 12px;
+  padding: 18px;
+  border: 1px solid #d5e2e8;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(22 61 82 / 7%);
+}
+
+.clock-card {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 12px 16px;
+  text-align: left;
+  background: #123b55;
+  color: #fff;
+}
+
+.app-header .ringtone-card {
+  min-width: 0;
+  margin-top: 0;
+  padding: 12px;
+}
+
+.ringtone-card h2 {
+  margin-bottom: 4px;
+  font-size: 1.1rem;
+}
+
+.ringtone-card .ringtone-help {
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.ringtone-card label {
+  margin-bottom: 3px;
+  font-size: 0.84rem;
+}
+
+#custom-ringtone-name {
+  min-height: 36px;
+  padding: 5px 8px;
+  font-size: 0.88rem;
+}
+
+.ringtone-card .ringtone-controls {
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.ringtone-card .ringtone-controls button {
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+.ringtone-card #ringtone-preview {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.custom-ringtone-list {
+  display: grid;
+  max-height: 96px;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.custom-ringtone-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.custom-ringtone-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-ringtone-item button {
+  min-width: 56px;
+  min-height: 30px;
+  padding: 2px 6px;
+  font-size: 0.78rem;
+}
+
+.custom-ringtone-empty,
+.ringtone-card .ringtone-status {
+  margin: 5px 0 0;
+  color: #536b79;
+  font-size: 0.78rem;
+}
+
+.alarms-section {
+  flex: 1;
+}
+
+.section-label {
+  margin: 0;
+  color: #c8dce7;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.clock-details {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.clock {
+  display: block;
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.clock-date {
+  color: #c8dce7;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+h2 {
+  margin: 0 0 10px;
+  color: #123b55;
+  font-size: 1.4rem;
+}
+
+form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.form-field {
+  min-width: 0;
+}
+
+.first-alarm-note {
+  grid-column: 1 / -1;
+  margin: 4px 0;
+  color: #536b79;
+  font-size: 0.95rem;
+}
+
+.ringtone-picker {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 12px;
+  border: 1px solid #d5e2e8;
+  border-radius: 12px;
+}
+
+.ringtone-picker legend {
+  padding: 0 6px;
+  color: #123b55;
+  font-weight: 700;
+}
+
+.ringtone-picker .ringtone-help {
+  margin-bottom: 8px;
+}
+
+.tone-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+
+.tone-option {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid #d5e2e8;
+  border-radius: 9px;
+}
+
+.tone-option label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.tone-option input[type="radio"] {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 8px 0 0;
+  padding: 0;
+  accent-color: #087c86;
+}
+
+.tone-option button {
+  min-width: 74px;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 0.9rem;
+}
+
+#alarm-form > button[type="submit"] {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 650;
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #b9cbd4;
+  border-radius: 9px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid #52a9cf;
+  outline-offset: 2px;
+}
+
+button {
+  min-height: 44px;
+  min-width: 76px;
+  margin-top: 0;
+  border: 0;
+  border-radius: 9px;
+  color: #fff;
+  background: #087c86;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #066a73;
+}
+
+.app-status,
+.ringtone-status,
+.alarm-alert {
+  margin: 12px 0 0;
+  color: #536b79;
+  font-size: 0.95rem;
+}
+
+.alarm-alert {
+  padding: 12px;
+  border-radius: 9px;
+  color: #68330b;
+  background: #fff0cf;
+  font-weight: 700;
+}
+
+.ringtone-help {
+  margin: 0 0 10px;
+  color: #536b79;
+  font-size: 0.95rem;
+}
+
+.ringtone-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ringtone-controls button {
+  margin: 0;
+  padding: 6px 12px;
+}
+
+.ringtone-controls button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+#ringtone-preview {
+  display: block;
+  width: min(100%, 420px);
+  margin-top: 12px;
+}
+
+.alarm-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alarm-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #d5e2e8;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.alarm-name {
+  font-weight: 700;
+}
+
+.alarm-date {
+  display: block;
+  margin-top: 3px;
+  color: #536b79;
+  font-size: 0.92rem;
+}
+
+.alarm-ringtone {
+  display: block;
+  margin-top: 2px;
+  color: #536b79;
+  font-size: 0.88rem;
+}
+
+.alarm-fired {
+  flex: 0 0 auto;
+  color: #8a4c13;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.empty-message {
+  margin: 0;
+  color: #536b79;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 620px) {
+  .app-header {
+    grid-template-columns: 1fr;
+  }
+
+  .app-header .ringtone-card {
+    grid-column: 1;
+    width: 100%;
+  }
+
+  .app-heading {
+    align-self: start;
+  }
+
+  form {
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 621px) and (max-width: 760px) {
+    .app-header {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .app-header .ringtone-card {
+      grid-column: 1 / -1;
+    }
+  }
+
+  button {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 420px) {
+  .clock-card,
+  .alarm-card,
+  .ringtone-card,
+  .alarms-section {
+    padding: 18px;
+  }
+
+  .alarm-item {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .app-header {
+    gap: 10px;
+  }
+
+  .clock-card {
+    padding: 10px 12px;
+  }
+
+  .clock {
+    font-size: 1.25rem;
+  }
+
+  h1 {
+    font-size: 1.55rem;
+  }
+
+  .tagline {
+    font-size: 0.9rem;
+  }
 }
