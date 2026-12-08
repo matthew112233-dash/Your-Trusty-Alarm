@@ -93,6 +93,26 @@ h1 {
   font-size: 0.88rem;
 }
 
+.ringtone-card #custom-ringtone-file {
+  min-height: 36px;
+  padding: 4px;
+  font-size: 0.78rem;
+}
+
+.ringtone-card #custom-ringtone-file::file-selector-button {
+  min-height: 28px;
+  min-width: 0;
+  margin: 0 6px 0 0;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  background: #087c86;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .ringtone-card .ringtone-controls {
   gap: 6px;
   margin-top: 6px;
@@ -110,38 +130,55 @@ h1 {
   margin-top: 6px;
 }
 
-.custom-ringtone-list {
-  display: grid;
-  max-height: 96px;
-  gap: 4px;
-  margin: 6px 0 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.custom-ringtone-item {
+.alarm-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  font-size: 0.82rem;
 }
 
-.custom-ringtone-item span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.custom-ringtone-group {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #d5e2e8;
+  border-radius: 9px;
 }
 
-.custom-ringtone-item button {
-  min-width: 56px;
-  min-height: 30px;
-  padding: 2px 6px;
-  font-size: 0.78rem;
+.custom-ringtone-group summary {
+  color: #123b55;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.custom-ringtone-empty,
+.custom-ringtone-group summary:focus-visible {
+  outline: 3px solid #52a9cf;
+  outline-offset: 3px;
+}
+
+.custom-ringtone-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.custom-ringtone-empty {
+  margin: 8px 0 0;
+  color: #536b79;
+  font-size: 0.85rem;
+}
+
+.delete-button {
+  min-width: 60px;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 8px;
+  background: #9a3e3e;
+  font-size: 0.85rem;
+}
+
+.delete-button:hover {
+  background: #7f2e2e;
+}
+
 .ringtone-card .ringtone-status {
   margin: 5px 0 0;
   color: #536b79;
@@ -205,6 +242,43 @@ form {
   font-size: 0.95rem;
 }
 
+.priority-picker {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border: 1px solid #d5e2e8;
+  border-radius: 12px;
+}
+
+.priority-picker legend {
+  padding: 0 6px;
+  color: #123b55;
+  font-weight: 700;
+}
+
+.priority-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.priority-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.priority-options input[type="radio"] {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #087c86;
+}
+
 .ringtone-picker {
   grid-column: 1 / -1;
   min-width: 0;
@@ -266,6 +340,42 @@ form {
   font-size: 0.9rem;
 }
 
+.tone-option-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.tone-option-actions button {
+  min-width: 64px;
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 0.8rem;
+}
+
+.tone-option-actions .delete-button {
+  min-width: 60px;
+}
+
+.important-ringtone-choice {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0;
+  padding: 10px 12px;
+  border: 1px solid #d5e2e8;
+  border-radius: 12px;
+}
+
+.important-ringtone-choice button {
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 10px;
+}
+
 #alarm-form > button[type="submit"] {
   grid-column: 1 / -1;
   justify-self: start;
@@ -321,11 +431,31 @@ button:hover {
 }
 
 .alarm-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px;
   border-radius: 9px;
   color: #68330b;
   background: #fff0cf;
   font-weight: 700;
+}
+
+.alarm-alert p {
+  margin: 0;
+}
+
+.alarm-alert button {
+  flex-shrink: 0;
+  min-height: 38px;
+  margin: 0;
+  padding: 6px 12px;
+  background: #8a3c12;
+}
+
+.alarm-alert button:hover {
+  background: #6f2e0c;
 }
 
 .ringtone-help {
@@ -377,6 +507,23 @@ button:hover {
 
 .alarm-name {
   font-weight: 700;
+}
+
+.alarm-priority {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: #455b68;
+  background: #e7eef2;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.alarm-priority-important {
+  color: #76320b;
+  background: #ffe2bd;
 }
 
 .alarm-date {
@@ -454,6 +601,11 @@ button:hover {
     align-items: flex-start;
     flex-direction: column;
     gap: 4px;
+  }
+
+  .alarm-alert {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .app-header {

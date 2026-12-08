@@ -36,24 +36,41 @@ const builtInRingtones = [
     notes: [{ frequency: 196, duration: 0.12 }, { frequency: 294, duration: 0.12 }, { frequency: 196, duration: 0.12 }, { frequency: 392, duration: 0.24 }]
   }
 ];
+const importantRingtone = {
+  id: "important-alarm",
+  name: "Urgent buzzer",
+  waveform: "sawtooth",
+  gap: 0.04,
+  volume: 0.32,
+  notes: [
+    { frequency: 740, duration: 0.2 },
+    { frequency: 1047, duration: 0.2 },
+    { frequency: 880, duration: 0.2 },
+    { frequency: 1175, duration: 0.2 }
+  ]
+};
 const form = document.querySelector("#alarm-form");
 const nameInput = document.querySelector("#alarm-name");
 const dueInput = document.querySelector("#alarm-due");
+const importantRingtoneChoice = document.querySelector("#important-ringtone-choice");
 const clock = document.querySelector("#clock");
 const currentDate = document.querySelector("#current-date");
 const alarmList = document.querySelector("#alarm-list");
 const emptyMessage = document.querySelector("#empty-message");
 const appStatus = document.querySelector("#app-status");
 const alarmAlert = document.querySelector("#alarm-alert");
+const alarmAlertMessage = document.querySelector("#alarm-alert-message");
+const stopAlarmButton = document.querySelector("#stop-alarm-button");
 const recordButton = document.querySelector("#record-button");
 const stopButton = document.querySelector("#stop-button");
 const saveRingtoneButton = document.querySelector("#save-ringtone-button");
+const customRingtoneFileInput = document.querySelector("#custom-ringtone-file");
 const customRingtoneNameInput = document.querySelector("#custom-ringtone-name");
 const ringtonePreview = document.querySelector("#ringtone-preview");
+const importantAlarmAudio = document.querySelector("#important-alarm-audio");
 const ringtoneStatus = document.querySelector("#ringtone-status");
-const customRingtoneList = document.querySelector("#custom-ringtone-list");
-const customRingtoneEmpty = document.querySelector("#custom-ringtone-empty");
 const customRingtoneChoices = document.querySelector("#custom-ringtone-choices");
+const customRingtoneEmpty = document.querySelector("#custom-ringtone-empty");
 const ringtonePicker = document.querySelector(".ringtone-picker");
 const firstAlarmNote = document.querySelector("#first-alarm-note");
 const ringtoneDatabasePromise = openRingtoneDatabase();
@@ -61,9 +78,11 @@ let alarms = loadAlarms();
 let recorder = null;
 let recordingStream = null;
 let recordingFailed = false;
+let allRingtones = [];
 let savedRingtones = [];
 let pendingRingtone = null;
 let ringtoneReady = false;
+let importantAlarmLoopActive = false;
 const builtInRingtoneUrls = new Map();
 const customRingtoneUrls = new Map();
 
@@ -110,6 +129,16 @@ function storeRingtone(ringtone) {
     transaction.onerror = () => reject(transaction.error || new Error("Could not save the ringtone."));
     transaction.onabort = () => reject(transaction.error || new Error("Saving the ringtone was stopped."));
     transaction.objectStore("ringtones").put(ringtone, ringtone.id);
+  }));
+}
+
+function removeRingtoneFromStorage(id) {
+  return ringtoneDatabasePromise.then((database) => new Promise((resolve, reject) => {
+    const transaction = database.transaction("ringtones", "readwrite");
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error("Could not delete the ringtone."));
+    transaction.onabort = () => reject(transaction.error || new Error("Deleting the ringtone was stopped."));
+    transaction.objectStore("ringtones").delete(id);
   }));
 }
 
@@ -199,7 +228,7 @@ function makeRingtoneBlob(ringtone) {
 
       const fadeIn = Math.min(1, noteTime / 0.01);
       const fadeOut = Math.min(1, (activeNote.duration - noteTime) / 0.03, (5 - time) / 0.02);
-      value *= Math.max(0, Math.min(fadeIn, fadeOut)) * 0.2;
+      value *= Math.max(0, Math.min(fadeIn, fadeOut)) * (ringtone.volume ?? 0.2);
     }
 
     view.setInt16(44 + sample * 2, Math.round(value * 32767), true);
@@ -210,7 +239,9 @@ function makeRingtoneBlob(ringtone) {
 
 function getBuiltInRingtoneUrl(id) {
   if (!builtInRingtoneUrls.has(id)) {
-    const ringtone = builtInRingtones.find((item) => item.id === id);
+    const ringtone = id === importantRingtone.id
+      ? importantRingtone
+      : builtInRingtones.find((item) => item.id === id);
     if (!ringtone) throw new Error("Unknown ringtone.");
     builtInRingtoneUrls.set(id, URL.createObjectURL(makeRingtoneBlob(ringtone)));
   }
@@ -218,7 +249,8 @@ function getBuiltInRingtoneUrl(id) {
 }
 
 function getRingtoneName(id) {
-  const customRingtone = savedRingtones.find((ringtone) => ringtone.id === id) ||
+  if (id === importantRingtone.id) return importantRingtone.name;
+  const customRingtone = allRingtones.find((ringtone) => ringtone.id === id) ||
     (pendingRingtone?.id === id ? pendingRingtone : null);
   if (customRingtone) return customRingtone.name;
   return builtInRingtones.find((ringtone) => ringtone.id === id)?.name || "Soft chime";
@@ -236,46 +268,71 @@ function setRingtonePreview(ringtone) {
   ringtonePreview.hidden = false;
 }
 
+function replacePendingRingtone(ringtone) {
+  if (pendingRingtone) {
+    const previousUrl = customRingtoneUrls.get(pendingRingtone.id);
+    if (previousUrl) {
+      URL.revokeObjectURL(previousUrl);
+      customRingtoneUrls.delete(pendingRingtone.id);
+    }
+  }
+
+  pendingRingtone = ringtone;
+  setRingtonePreview(ringtone);
+  saveRingtoneButton.disabled = false;
+  recordButton.disabled = true;
+}
+
 async function playRingtone(id, isAlarm = false) {
+  if (!isAlarm && importantAlarmLoopActive) {
+    showStatus("Stop the important alarm before previewing another ringtone.");
+    return false;
+  }
+
+  const player = isAlarm && id === importantRingtone.id ? importantAlarmAudio : ringtonePreview;
   try {
-    const customRingtone = savedRingtones.find((ringtone) => ringtone.id === id) ||
+    const customRingtone = allRingtones.find((ringtone) => ringtone.id === id) ||
       (pendingRingtone?.id === id ? pendingRingtone : null);
     if (customRingtone) {
-      ringtonePreview.src = getCustomRingtoneUrl(customRingtone);
+      player.src = getCustomRingtoneUrl(customRingtone);
     } else {
-      ringtonePreview.src = getBuiltInRingtoneUrl(id);
+      player.src = getBuiltInRingtoneUrl(id);
     }
 
-    ringtonePreview.hidden = false;
-    ringtonePreview.currentTime = 0;
+    if (player === ringtonePreview) {
+      ringtonePreview.hidden = false;
+      ringtonePreview.controls = !isAlarm;
+    }
+    player.loop = isAlarm && id === importantRingtone.id;
+    player.currentTime = 0;
     if (!isAlarm) {
-      await ringtonePreview.play();
+      await player.play();
       return true;
     }
 
     await new Promise((resolve, reject) => {
       const finish = () => {
-        ringtonePreview.removeEventListener("ended", finish);
-        ringtonePreview.removeEventListener("pause", finish);
-        ringtonePreview.removeEventListener("abort", finish);
-        ringtonePreview.removeEventListener("error", fail);
+        player.removeEventListener("ended", finish);
+        player.removeEventListener("pause", finish);
+        player.removeEventListener("abort", finish);
+        player.removeEventListener("error", fail);
         resolve();
       };
       const fail = (error) => {
-        ringtonePreview.removeEventListener("ended", finish);
-        ringtonePreview.removeEventListener("pause", finish);
-        ringtonePreview.removeEventListener("abort", finish);
-        ringtonePreview.removeEventListener("error", fail);
+        player.removeEventListener("ended", finish);
+        player.removeEventListener("pause", finish);
+        player.removeEventListener("abort", finish);
+        player.removeEventListener("error", fail);
         reject(error);
       };
 
-      ringtonePreview.addEventListener("ended", finish, { once: true });
-      ringtonePreview.addEventListener("pause", finish, { once: true });
-      ringtonePreview.addEventListener("abort", finish, { once: true });
-      ringtonePreview.addEventListener("error", fail, { once: true });
+      player.addEventListener("ended", finish, { once: true });
+      player.addEventListener("pause", finish, { once: true });
+      player.addEventListener("abort", finish, { once: true });
+      player.addEventListener("error", fail, { once: true });
 
       try {
-        const playback = ringtonePreview.play();
+        const playback = player.play();
         playback?.catch(fail);
       } catch (error) {
         fail(error);
@@ -287,12 +344,20 @@ async function playRingtone(id, isAlarm = false) {
       ? "An alarm is due, but its ringtone could not start automatically. Press Play to hear it."
       : "This ringtone could not be played by your browser.");
     return false;
+  } finally {
+    if (isAlarm) {
+      if (player === ringtonePreview) ringtonePreview.controls = true;
+      player.loop = false;
+    }
   }
 }
 
 async function loadSavedRingtones() {
+  let storageLoaded = false;
   try {
-    savedRingtones = await readRingtones();
+    allRingtones = await readRingtones();
+    savedRingtones = allRingtones.filter((ringtone) => !ringtone.deleted);
+    storageLoaded = true;
     if (savedRingtones.length > 0) {
       showRingtoneStatus(`${savedRingtones.length} custom ringtone${savedRingtones.length === 1 ? "" : "s"} saved on this device.`);
     } else {
@@ -301,10 +366,16 @@ async function loadSavedRingtones() {
   } catch (error) {
     showRingtoneStatus("Could not load saved ringtones from this device.");
   } finally {
-    renderCustomRingtones();
     renderRingtoneChoices();
-    updateLegacyRingtoneChoices();
+    if (storageLoaded) updateLegacyRingtoneChoices();
     ringtoneReady = true;
+    if (storageLoaded) {
+      try {
+        await cleanupOrphanedRingtones();
+      } catch (error) {
+        showStatus("Some deleted ringtone data could not be cleaned up.");
+      }
+    }
     checkAlarms();
   }
 }
@@ -339,6 +410,7 @@ async function startRingtoneRecording() {
       recordButton.hidden = false;
       stopButton.disabled = false;
       stopButton.hidden = true;
+      customRingtoneFileInput.disabled = false;
 
       if (recordingFailed) return;
 
@@ -349,20 +421,18 @@ async function startRingtoneRecording() {
         return;
       }
 
-      pendingRingtone = {
+      replacePendingRingtone({
         id: `custom-${Date.now()}-${Math.random().toString(36).slice(2)}`,
         name: "",
         createdAt: Date.now(),
         blob
-      };
-      setRingtonePreview(pendingRingtone);
-      saveRingtoneButton.disabled = false;
-      recordButton.disabled = true;
+      });
       showRingtoneStatus("Recording ready. Give it a name, then press Save.");
     });
     recorder.start();
     recordButton.hidden = true;
     stopButton.hidden = false;
+    customRingtoneFileInput.disabled = true;
     showRingtoneStatus("Recording... Press Stop recording when you are done.");
   } catch (error) {
     if (recordingStream) {
@@ -374,33 +444,37 @@ async function startRingtoneRecording() {
   }
 }
 
+function loadRingtoneFile() {
+  const file = customRingtoneFileInput.files?.[0];
+  if (!file) return;
+  if (recorder?.state === "recording") {
+    showRingtoneStatus("Stop the recording before choosing an audio file.");
+    customRingtoneFileInput.value = "";
+    return;
+  }
+  if ((file.type && !file.type.startsWith("audio/")) || file.size === 0) {
+    showRingtoneStatus("Choose a non-empty audio file that your browser can play.");
+    customRingtoneFileInput.value = "";
+    return;
+  }
+
+  const nameFromFile = file.name.replace(/\.[^.]+$/, "").trim();
+  replacePendingRingtone({
+    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    name: nameFromFile,
+    createdAt: Date.now(),
+    blob: file
+  });
+  customRingtoneNameInput.value = nameFromFile.slice(0, customRingtoneNameInput.maxLength);
+  showRingtoneStatus("Audio file ready. Preview it, give it a name, then press Save.");
+}
+
 function showStatus(message) {
   appStatus.textContent = message;
 }
 
-function renderCustomRingtones() {
-  customRingtoneList.replaceChildren();
-
-  const sortedRingtones = [...savedRingtones].sort((first, second) => second.createdAt - first.createdAt);
-  for (const ringtone of sortedRingtones) {
-    const item = document.createElement("li");
-    item.className = "custom-ringtone-item";
-
-    const name = document.createElement("span");
-    name.textContent = ringtone.name;
-    const previewButton = document.createElement("button");
-    previewButton.type = "button";
-    previewButton.textContent = "Preview";
-    previewButton.addEventListener("click", () => playRingtone(ringtone.id));
-
-    item.append(name, previewButton);
-    customRingtoneList.append(item);
-  }
-
-  customRingtoneEmpty.hidden = savedRingtones.length > 0;
-}
-
 function renderRingtoneChoices() {
+  const selectedRingtoneId = form.querySelector('input[name="ringtone"]:checked')?.value;
   customRingtoneChoices.replaceChildren();
 
   for (const ringtone of savedRingtones) {
@@ -412,7 +486,8 @@ function renderRingtoneChoices() {
     radio.type = "radio";
     radio.name = "ringtone";
     radio.value = ringtone.id;
-    radio.required = true;
+    radio.checked = ringtone.id === selectedRingtoneId;
+    radio.required = !ringtonePicker.hidden;
     const name = document.createElement("span");
     name.textContent = ringtone.name;
     label.append(radio, name);
@@ -422,11 +497,40 @@ function renderRingtoneChoices() {
     previewButton.textContent = "Preview";
     previewButton.addEventListener("click", () => playRingtone(ringtone.id));
 
-    option.append(label, previewButton);
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "delete-button";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", () => deleteCustomRingtone(ringtone.id));
+
+    const actions = document.createElement("div");
+    actions.className = "tone-option-actions";
+    actions.append(previewButton, deleteButton);
+    option.append(label, actions);
     customRingtoneChoices.append(option);
   }
 
-  customRingtoneChoices.hidden = savedRingtones.length === 0;
+  customRingtoneEmpty.hidden = savedRingtones.length > 0;
+}
+
+function updateRingtonePicker() {
+  const dueAt = new Date(dueInput.value);
+  const priorityInput = form.querySelector('input[name="priority"]:checked');
+  const hasValidAlarmDetails = Boolean(
+    nameInput.value.trim() &&
+    dueInput.value &&
+    Number.isFinite(dueAt.getTime())
+  );
+  const hasCompleteAlarmDetails = hasValidAlarmDetails && Boolean(priorityInput);
+  const isRegular = priorityInput?.value === "regular";
+  const isImportant = priorityInput?.value === "important";
+
+  ringtonePicker.hidden = !hasCompleteAlarmDetails || !isRegular;
+  importantRingtoneChoice.hidden = !hasCompleteAlarmDetails || !isImportant;
+  firstAlarmNote.hidden = hasCompleteAlarmDetails;
+  for (const radio of form.querySelectorAll('input[name="ringtone"]')) {
+    radio.required = hasCompleteAlarmDetails && isRegular;
+  }
 }
 
 async function savePendingRingtone() {
@@ -442,11 +546,12 @@ async function savePendingRingtone() {
 
   try {
     await storeRingtone(ringtone);
+    allRingtones.push(ringtone);
     savedRingtones.push(ringtone);
     pendingRingtone = null;
     customRingtoneNameInput.value = "";
+    customRingtoneFileInput.value = "";
     recordButton.disabled = false;
-    renderCustomRingtones();
     renderRingtoneChoices();
     showRingtoneStatus(`Saved "${name}". You can choose it for an alarm.`);
   } catch (error) {
@@ -494,10 +599,11 @@ function saveAlarms() {
 function updateLegacyRingtoneChoices() {
   let changed = false;
   for (const alarm of alarms) {
+    if (alarm.priority === "important" && alarm.ringtone === importantRingtone.id) continue;
     const isBuiltIn = builtInRingtones.some((ringtone) => ringtone.id === alarm.ringtone);
     if (isBuiltIn) continue;
 
-    const savedCustom = savedRingtones.find((ringtone) => ringtone.id === alarm.ringtone);
+    const savedCustom = allRingtones.find((ringtone) => ringtone.id === alarm.ringtone);
     if (savedCustom) continue;
 
     const legacyCustom = !alarm.ringtone || alarm.ringtone === "custom"
@@ -540,26 +646,111 @@ function renderAlarms() {
     }).format(new Date(alarm.dueAt));
 
     details.append(name, date);
+    const priority = document.createElement("span");
+    priority.className = alarm.priority === "important"
+      ? "alarm-priority alarm-priority-important"
+      : "alarm-priority";
+    priority.textContent = alarm.priority === "important" ? "Important" : "Regular";
+    details.append(priority);
+
     const ringtone = document.createElement("span");
     ringtone.className = "alarm-ringtone";
     ringtone.textContent = `Ringtone: ${getRingtoneName(alarm.ringtone)}`;
     details.append(ringtone);
     item.append(details);
 
+    const actions = document.createElement("div");
+    actions.className = "alarm-actions";
     if (alarm.fired) {
       const fired = document.createElement("span");
       fired.className = "alarm-fired";
       fired.textContent = "Alarm sounded";
-      item.append(fired);
+      actions.append(fired);
     }
 
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "delete-button";
+    deleteButton.textContent = "Delete";
+    deleteButton.addEventListener("click", () => deleteAlarm(alarm.id));
+    actions.append(deleteButton);
+    item.append(actions);
     alarmList.append(item);
   }
 
-  const hasAlarms = alarms.length > 0;
-  emptyMessage.hidden = hasAlarms;
-  ringtonePicker.hidden = !hasAlarms;
-  firstAlarmNote.hidden = hasAlarms;
+  emptyMessage.hidden = alarms.length > 0;
+}
+
+function deleteAlarm(id) {
+  const alarm = alarms.find((item) => item.id === id);
+  if (!alarm || !window.confirm(`Delete the alarm "${alarm.name}"?`)) return;
+
+  const previousAlarms = alarms;
+  alarms = alarms.filter((item) => item.id !== id);
+  if (!saveAlarms()) {
+    alarms = previousAlarms;
+    renderAlarms();
+    return;
+  }
+
+  renderAlarms();
+  cleanupOrphanedRingtones().catch(() => {
+    showStatus("The alarm was deleted, but old ringtone data could not be cleaned up.");
+  });
+}
+
+async function deleteCustomRingtone(id) {
+  const ringtone = savedRingtones.find((item) => item.id === id);
+  if (!ringtone || !window.confirm(`Delete "${ringtone.name}" from saved ringtones? Alarms already using it will keep their sound.`)) return;
+
+  const isUsedByAlarm = alarms.some((alarm) => alarm.ringtone === id);
+  let alarmsSaved = true;
+  try {
+    if (isUsedByAlarm) {
+      const archivedRingtone = { ...ringtone, deleted: true };
+      await storeRingtone(archivedRingtone);
+      allRingtones = allRingtones.map((item) => item.id === id ? archivedRingtone : item);
+      for (const alarm of alarms) {
+        if (alarm.ringtone === id) alarm.ringtoneName = ringtone.name;
+      }
+      alarmsSaved = saveAlarms();
+    } else {
+      await removeRingtoneFromStorage(id);
+      allRingtones = allRingtones.filter((item) => item.id !== id);
+      const objectUrl = customRingtoneUrls.get(id);
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        customRingtoneUrls.delete(id);
+      }
+    }
+
+    savedRingtones = savedRingtones.filter((item) => item.id !== id);
+    renderRingtoneChoices();
+    renderAlarms();
+    if (!alarmsSaved) {
+      showStatus("Removed from ringtone choices. Existing alarms keep their sound, but alarm details could not be saved.");
+    } else {
+      showStatus(isUsedByAlarm
+        ? "Removed from ringtone choices. Existing alarms will keep using it."
+        : "Custom ringtone deleted.");
+    }
+  } catch (error) {
+    showStatus("Could not delete this ringtone from this device.");
+  }
+}
+
+async function cleanupOrphanedRingtones() {
+  const alarmsUsing = new Set(alarms.map((alarm) => alarm.ringtone));
+  const orphaned = allRingtones.filter((ringtone) => ringtone.deleted && !alarmsUsing.has(ringtone.id));
+  for (const ringtone of orphaned) {
+    await removeRingtoneFromStorage(ringtone.id);
+    allRingtones = allRingtones.filter((item) => item.id !== ringtone.id);
+    const objectUrl = customRingtoneUrls.get(ringtone.id);
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      customRingtoneUrls.delete(ringtone.id);
+    }
+  }
 }
 
 function updateClock() {
@@ -593,7 +784,12 @@ async function checkAlarms() {
 
   const now = Date.now();
   const dueAlarms = alarms.filter((alarm) => !alarm.fired && Date.parse(alarm.dueAt) <= now);
-  if (dueAlarms.length === 0) return;
+  const importantAlarmsDue = alarms.filter((alarm) =>
+    alarm.priority === "important" &&
+    !alarm.stopped &&
+    Date.parse(alarm.dueAt) <= now
+  );
+  if (dueAlarms.length === 0 && importantAlarmsDue.length === 0) return;
 
   for (const alarm of dueAlarms) {
     alarm.fired = true;
@@ -602,7 +798,7 @@ async function checkAlarms() {
   const names = dueAlarms.map((alarm) => alarm.name).join(", ");
   let notified = false;
 
-  if ("Notification" in window && Notification.permission === "granted") {
+  if (dueAlarms.length > 0 && "Notification" in window && Notification.permission === "granted") {
     try {
       new Notification("Your Trusty Alarm", { body: `Alarm due: ${names}` });
       notified = true;
@@ -611,20 +807,43 @@ async function checkAlarms() {
     }
   }
 
-  if (!notified) {
-    alarmAlert.textContent = `Alarm due: ${names}`;
+  let startImportantLoop = false;
+  if (importantAlarmsDue.length > 0) {
+    const importantNames = importantAlarmsDue.map((alarm) => alarm.name).join(", ");
+    const importantMessage = `Important alarm due: ${importantNames}`;
+    if (alarmAlertMessage.textContent !== importantMessage) {
+      alarmAlertMessage.textContent = importantMessage;
+    }
     alarmAlert.hidden = false;
+    if (!importantAlarmLoopActive) {
+      importantAlarmLoopActive = true;
+      stopAlarmButton.hidden = true;
+      startImportantLoop = true;
+    }
+  } else if (dueAlarms.length > 0 && !notified) {
+    alarmAlertMessage.textContent = `Alarm due: ${names}`;
+    alarmAlert.hidden = false;
+    stopAlarmButton.hidden = true;
   }
 
-  saveAlarms();
-  renderAlarms();
-  for (const alarm of dueAlarms) {
+  if (dueAlarms.length > 0) {
+    saveAlarms();
+    renderAlarms();
+  }
+  for (const alarm of dueAlarms.filter((item) => item.priority !== "important")) {
     await playRingtone(alarm.ringtone, true);
+  }
+
+  if (startImportantLoop && importantAlarmLoopActive) {
+    stopAlarmButton.hidden = false;
+    const started = await playRingtone(importantRingtone.id, true);
+    if (!started) showStatus("Important alarm is due, but its sound could not start. Press Stop to dismiss it.");
   }
 }
 
 recordButton.addEventListener("click", startRingtoneRecording);
 saveRingtoneButton.addEventListener("click", savePendingRingtone);
+customRingtoneFileInput.addEventListener("change", loadRingtoneFile);
 document.querySelectorAll("[data-preview-ringtone]").forEach((button) => {
   button.addEventListener("click", () => playRingtone(button.dataset.previewRingtone));
 });
@@ -635,11 +854,34 @@ stopButton.addEventListener("click", () => {
   recorder.stop();
 });
 
+stopAlarmButton.addEventListener("click", () => {
+  const now = Date.now();
+  for (const alarm of alarms) {
+    if (alarm.priority === "important" && Date.parse(alarm.dueAt) <= now) {
+      alarm.stopped = true;
+    }
+  }
+
+  importantAlarmLoopActive = false;
+  importantAlarmAudio.loop = false;
+  importantAlarmAudio.pause();
+  importantAlarmAudio.currentTime = 0;
+  stopAlarmButton.hidden = true;
+  alarmAlert.hidden = true;
+  renderAlarms();
+  const saved = saveAlarms();
+  showStatus(saved
+    ? "Important alarm stopped."
+    : "Important alarm stopped, but its stopped status could not be saved.");
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const name = nameInput.value.trim();
   const dueAt = new Date(dueInput.value);
+  const priorityInput = form.querySelector('input[name="priority"]:checked');
+  const priority = priorityInput?.value;
   const ringtoneInput = form.querySelector('input[name="ringtone"]:checked');
   const ringtoneIsBuiltIn = builtInRingtones.some((ringtone) => ringtone.id === ringtoneInput?.value);
   const ringtoneIsSavedCustom = savedRingtones.some((ringtone) => ringtone.id === ringtoneInput?.value);
@@ -647,7 +889,11 @@ form.addEventListener("submit", async (event) => {
     showStatus("Enter an alarm name and a valid due date and time.");
     return;
   }
-  if (!ringtoneInput || (!ringtoneIsBuiltIn && !ringtoneIsSavedCustom)) {
+  if (priority !== "regular" && priority !== "important") {
+    showStatus("Choose whether this alarm is Regular or Important.");
+    return;
+  }
+  if (priority === "regular" && (!ringtoneInput || (!ringtoneIsBuiltIn && !ringtoneIsSavedCustom))) {
     showStatus("Choose one available ringtone for this alarm.");
     return;
   }
@@ -656,19 +902,29 @@ form.addEventListener("submit", async (event) => {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     name,
     dueAt: dueAt.toISOString(),
-    ringtone: ringtoneInput.value,
+    priority,
+    ringtone: priority === "important" ? importantRingtone.id : ringtoneInput.value,
+    stopped: false,
     fired: false
   });
 
   if (saveAlarms()) showStatus("Alarm saved on this device.");
   renderAlarms();
   form.reset();
+  updateRingtonePicker();
   await requestNotificationPermission();
   checkAlarms();
 });
 
+nameInput.addEventListener("input", updateRingtonePicker);
+dueInput.addEventListener("input", updateRingtonePicker);
+dueInput.addEventListener("change", updateRingtonePicker);
+form.querySelectorAll('input[name="priority"]').forEach((radio) => {
+  radio.addEventListener("change", updateRingtonePicker);
+});
 loadSavedRingtones();
 renderAlarms();
+updateRingtonePicker();
 updateClock();
 checkAlarms();
 setInterval(() => {
