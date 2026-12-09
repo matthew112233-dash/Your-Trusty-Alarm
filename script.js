@@ -1,4 +1,5 @@
 const storageKey = "your-trusty-alarm-alarms";
+const bestStreakStorageKey = "your-trusty-alarm-best-streak";
 const builtInRingtones = [
   {
     id: "soft-chime",
@@ -50,24 +51,42 @@ const importantRingtone = {
   ]
 };
 const form = document.querySelector("#alarm-form");
+const formTitle = document.querySelector("#alarm-form-title");
 const nameInput = document.querySelector("#alarm-name");
-const dueInput = document.querySelector("#alarm-due");
+const dueDateInput = document.querySelector("#alarm-due-date");
+const dueTimeInput = document.querySelector("#alarm-due-time");
+const repeatDailyInput = document.querySelector("#alarm-repeat-daily");
+const cancelEditButton = document.querySelector("#cancel-edit-button");
+const lightModeButton = document.querySelector("#light-mode-button");
+const darkModeButton = document.querySelector("#dark-mode-button");
 const importantRingtoneChoice = document.querySelector("#important-ringtone-choice");
 const clock = document.querySelector("#clock");
 const currentDate = document.querySelector("#current-date");
+const timeGreeting = document.querySelector("#time-greeting");
+const nextAlarmCountdown = document.querySelector("#next-alarm-countdown");
+const currentStreakStat = document.querySelector("#current-streak-stat");
+const bestStreakStat = document.querySelector("#best-streak-stat");
 const alarmList = document.querySelector("#alarm-list");
 const emptyMessage = document.querySelector("#empty-message");
 const appStatus = document.querySelector("#app-status");
-const alarmAlert = document.querySelector("#alarm-alert");
-const alarmAlertMessage = document.querySelector("#alarm-alert-message");
-const stopAlarmButton = document.querySelector("#stop-alarm-button");
+const alarmDialog = document.querySelector("#alarm-dialog");
+const alarmDialogMessage = document.querySelector("#alarm-dialog-message");
+const importantAlarmTasks = document.querySelector("#important-alarm-tasks");
+const alarmMathQuestion = document.querySelector("#alarm-math-question");
+const alarmMathAnswer = document.querySelector("#alarm-math-answer");
+const alarmPhrase = document.querySelector("#alarm-phrase");
+const alarmPhraseAnswer = document.querySelector("#alarm-phrase-answer");
+const alarmTaskStatus = document.querySelector("#alarm-task-status");
+const alarmSnoozeButton = document.querySelector("#alarm-snooze-button");
+const alarmStopButton = document.querySelector("#alarm-stop-button");
+const alarmWakeSliderWrap = document.querySelector("#alarm-wake-slider-wrap");
+const alarmWakeSlider = document.querySelector("#alarm-wake-slider");
 const recordButton = document.querySelector("#record-button");
 const stopButton = document.querySelector("#stop-button");
 const saveRingtoneButton = document.querySelector("#save-ringtone-button");
 const customRingtoneFileInput = document.querySelector("#custom-ringtone-file");
 const customRingtoneNameInput = document.querySelector("#custom-ringtone-name");
 const ringtonePreview = document.querySelector("#ringtone-preview");
-const importantAlarmAudio = document.querySelector("#important-alarm-audio");
 const ringtoneStatus = document.querySelector("#ringtone-status");
 const customRingtoneChoices = document.querySelector("#custom-ringtone-choices");
 const customRingtoneEmpty = document.querySelector("#custom-ringtone-empty");
@@ -75,6 +94,14 @@ const ringtonePicker = document.querySelector(".ringtone-picker");
 const firstAlarmNote = document.querySelector("#first-alarm-note");
 const ringtoneDatabasePromise = openRingtoneDatabase();
 let alarms = loadAlarms();
+let bestRecordedStreak = loadBestRecordedStreak();
+let editingAlarmId = null;
+let activeImportantChallenge = null;
+let activeDialogAlarmId = null;
+let currentThemePeriod = null;
+let nextThemeBoundary = null;
+let manualThemeOverride = null;
+const activeAlarmPlayers = new Map();
 let recorder = null;
 let recordingStream = null;
 let recordingFailed = false;
@@ -82,7 +109,6 @@ let allRingtones = [];
 let savedRingtones = [];
 let pendingRingtone = null;
 let ringtoneReady = false;
-let importantAlarmLoopActive = false;
 const builtInRingtoneUrls = new Map();
 const customRingtoneUrls = new Map();
 
@@ -263,6 +289,12 @@ function getCustomRingtoneUrl(ringtone) {
   return customRingtoneUrls.get(ringtone.id);
 }
 
+function getRingtoneUrl(id) {
+  const customRingtone = allRingtones.find((ringtone) => ringtone.id === id) ||
+    (pendingRingtone?.id === id ? pendingRingtone : null);
+  return customRingtone ? getCustomRingtoneUrl(customRingtone) : getBuiltInRingtoneUrl(id);
+}
+
 function setRingtonePreview(ringtone) {
   ringtonePreview.src = getCustomRingtoneUrl(ringtone);
   ringtonePreview.hidden = false;
@@ -283,73 +315,54 @@ function replacePendingRingtone(ringtone) {
   recordButton.disabled = true;
 }
 
-async function playRingtone(id, isAlarm = false) {
-  if (!isAlarm && importantAlarmLoopActive) {
-    showStatus("Stop the important alarm before previewing another ringtone.");
+async function playRingtone(id) {
+  if (activeAlarmPlayers.size > 0) {
+    showStatus("Stop each ringing alarm before previewing another ringtone.");
     return false;
   }
 
-  const player = isAlarm && id === importantRingtone.id ? importantAlarmAudio : ringtonePreview;
+  const player = ringtonePreview;
   try {
-    const customRingtone = allRingtones.find((ringtone) => ringtone.id === id) ||
-      (pendingRingtone?.id === id ? pendingRingtone : null);
-    if (customRingtone) {
-      player.src = getCustomRingtoneUrl(customRingtone);
-    } else {
-      player.src = getBuiltInRingtoneUrl(id);
-    }
-
-    if (player === ringtonePreview) {
-      ringtonePreview.hidden = false;
-      ringtonePreview.controls = !isAlarm;
-    }
-    player.loop = isAlarm && id === importantRingtone.id;
+    player.src = getRingtoneUrl(id);
+    ringtonePreview.hidden = false;
+    player.controls = true;
+    player.loop = false;
     player.currentTime = 0;
-    if (!isAlarm) {
-      await player.play();
-      return true;
-    }
-
-    await new Promise((resolve, reject) => {
-      const finish = () => {
-        player.removeEventListener("ended", finish);
-        player.removeEventListener("pause", finish);
-        player.removeEventListener("abort", finish);
-        player.removeEventListener("error", fail);
-        resolve();
-      };
-      const fail = (error) => {
-        player.removeEventListener("ended", finish);
-        player.removeEventListener("pause", finish);
-        player.removeEventListener("abort", finish);
-        player.removeEventListener("error", fail);
-        reject(error);
-      };
-
-      player.addEventListener("ended", finish, { once: true });
-      player.addEventListener("pause", finish, { once: true });
-      player.addEventListener("abort", finish, { once: true });
-      player.addEventListener("error", fail, { once: true });
-
-      try {
-        const playback = player.play();
-        playback?.catch(fail);
-      } catch (error) {
-        fail(error);
-      }
-    });
+    await player.play();
     return true;
   } catch (error) {
-    showRingtoneStatus(isAlarm
-      ? "An alarm is due, but its ringtone could not start automatically. Press Play to hear it."
-      : "This ringtone could not be played by your browser.");
+    showRingtoneStatus("This ringtone could not be played by your browser.");
     return false;
-  } finally {
-    if (isAlarm) {
-      if (player === ringtonePreview) ringtonePreview.controls = true;
-      player.loop = false;
-    }
   }
+}
+
+async function startAlarmRingtone(alarm) {
+  if (activeAlarmPlayers.has(alarm.id)) return;
+
+  let player = null;
+  try {
+    player = new Audio();
+    player.src = getRingtoneUrl(
+      alarm.priority === "important" ? importantRingtone.id : alarm.ringtone
+    );
+    player.loop = true;
+    activeAlarmPlayers.set(alarm.id, player);
+    await player.play();
+  } catch (error) {
+    if (!alarms.find((item) => item.id === alarm.id)?.ringing) return;
+    if (!activeAlarmPlayers.has(alarm.id)) activeAlarmPlayers.set(alarm.id, player);
+    showStatus(`"${alarm.name}" is ringing, but its sound could not start automatically. Stop it from the alarm list.`);
+  }
+}
+
+function stopAlarmRingtone(id) {
+  const player = activeAlarmPlayers.get(id);
+  activeAlarmPlayers.delete(id);
+  if (!player) return;
+
+  player.loop = false;
+  player.pause();
+  player.currentTime = 0;
 }
 
 async function loadSavedRingtones() {
@@ -474,7 +487,8 @@ function showStatus(message) {
 }
 
 function renderRingtoneChoices() {
-  const selectedRingtoneId = form.querySelector('input[name="ringtone"]:checked')?.value;
+  const selectedRingtoneId = form.querySelector('input[name="ringtone"]:checked')?.value ||
+    alarms.find((alarm) => alarm.id === editingAlarmId)?.ringtone;
   customRingtoneChoices.replaceChildren();
 
   for (const ringtone of savedRingtones) {
@@ -514,12 +528,11 @@ function renderRingtoneChoices() {
 }
 
 function updateRingtonePicker() {
-  const dueAt = new Date(dueInput.value);
+  const dueAt = getDueDateTime();
   const priorityInput = form.querySelector('input[name="priority"]:checked');
   const hasValidAlarmDetails = Boolean(
     nameInput.value.trim() &&
-    dueInput.value &&
-    Number.isFinite(dueAt.getTime())
+    dueAt
   );
   const hasCompleteAlarmDetails = hasValidAlarmDetails && Boolean(priorityInput);
   const isRegular = priorityInput?.value === "regular";
@@ -579,7 +592,42 @@ function loadAlarms() {
     if (validAlarms.length !== parsed.length) {
       showStatus("Some saved alarms could not be loaded.");
     }
-    return validAlarms;
+    return validAlarms.map((alarm) => {
+      const repeatDaily = alarm.repeatDaily === true;
+      const repeatStartAt = repeatDaily &&
+        typeof alarm.repeatStartAt === "string" &&
+        Number.isFinite(Date.parse(alarm.repeatStartAt))
+        ? new Date(alarm.repeatStartAt).toISOString()
+        : repeatDaily ? alarm.dueAt : null;
+      const wasImportantAlarmRinging = alarm.priority === "important" &&
+        alarm.fired === true &&
+        alarm.stopped !== true &&
+        Date.parse(alarm.dueAt) <= Date.now();
+      const isRinging = alarm.ringing === true || (
+        typeof alarm.ringing !== "boolean" && wasImportantAlarmRinging
+      );
+      return {
+        ...alarm,
+        repeatDaily,
+        repeatTime: repeatDaily
+          ? isValidRepeatTime(alarm.repeatTime) ? alarm.repeatTime : formatAlarmTime(new Date(alarm.dueAt))
+          : null,
+        repeatStartAt,
+        ringing: isRinging,
+        ...(repeatDaily ? {
+          streakCount: Number.isSafeInteger(alarm.streakCount) && alarm.streakCount >= 0
+            ? alarm.streakCount
+            : 0,
+          snoozesThisOccurrence: Number.isSafeInteger(alarm.snoozesThisOccurrence) &&
+            alarm.snoozesThisOccurrence >= 0
+            ? Math.min(alarm.snoozesThisOccurrence, 3)
+            : 0,
+          ringingSince: isRinging && Number.isFinite(Date.parse(alarm.ringingSince))
+            ? new Date(alarm.ringingSince).toISOString()
+            : isRinging ? new Date().toISOString() : null
+        } : {})
+      };
+    });
   } catch (error) {
     showStatus("Saved alarms could not be loaded on this device.");
     return [];
@@ -594,6 +642,46 @@ function saveAlarms() {
     showStatus("Alarms could not be saved on this device.");
     return false;
   }
+}
+
+function loadBestRecordedStreak() {
+  try {
+    const saved = localStorage.getItem(bestStreakStorageKey);
+    if (saved === null) return 0;
+
+    const streak = JSON.parse(saved);
+    if (!Number.isSafeInteger(streak) || streak < 0) {
+      throw new Error("Saved best streak is invalid.");
+    }
+    return streak;
+  } catch (error) {
+    showStatus("The best streak could not be loaded on this device.");
+    return 0;
+  }
+}
+
+function formatStreakDays(streak) {
+  return `${streak} day${streak === 1 ? "" : "s"}`;
+}
+
+function updateStreakStats() {
+  const highestCurrentStreak = alarms.reduce((highest, alarm) =>
+    alarm.repeatDaily && Number.isSafeInteger(alarm.streakCount)
+      ? Math.max(highest, alarm.streakCount)
+      : highest,
+  0);
+
+  if (highestCurrentStreak > bestRecordedStreak) {
+    bestRecordedStreak = highestCurrentStreak;
+    try {
+      localStorage.setItem(bestStreakStorageKey, JSON.stringify(bestRecordedStreak));
+    } catch (error) {
+      showStatus("The best streak could not be saved on this device.");
+    }
+  }
+
+  currentStreakStat.textContent = formatStreakDays(highestCurrentStreak);
+  bestStreakStat.textContent = formatStreakDays(bestRecordedStreak);
 }
 
 function updateLegacyRingtoneChoices() {
@@ -624,9 +712,62 @@ function sortAlarms() {
   alarms.sort((first, second) => Date.parse(first.dueAt) - Date.parse(second.dueAt));
 }
 
+function formatAlarmTime(date) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function isValidRepeatTime(value) {
+  if (typeof value !== "string" || !/^\d{2}:\d{2}$/.test(value)) return false;
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours < 24 && minutes < 60;
+}
+
+function formatDateTimeLocal(date) {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 16);
+}
+
+function alarmSchedulesOverlap(first, second) {
+  if (Date.parse(first.dueAt) === Date.parse(second.dueAt)) return true;
+
+  const firstIsDaily = first.repeatDaily === true;
+  const secondIsDaily = second.repeatDaily === true;
+  const firstStart = new Date(firstIsDaily ? first.repeatStartAt || first.dueAt : first.dueAt);
+  const secondStart = new Date(secondIsDaily ? second.repeatStartAt || second.dueAt : second.dueAt);
+  const firstTime = firstIsDaily ? first.repeatTime : formatAlarmTime(firstStart);
+  const secondTime = secondIsDaily ? second.repeatTime : formatAlarmTime(secondStart);
+  if (firstTime !== secondTime) return false;
+
+  const firstDate = formatDateTimeLocal(firstStart).slice(0, 10);
+  const secondDate = formatDateTimeLocal(secondStart).slice(0, 10);
+  if (firstIsDaily && secondIsDaily) return true;
+  if (firstIsDaily) return secondDate >= firstDate;
+  if (secondIsDaily) return firstDate >= secondDate;
+  return firstDate === secondDate;
+}
+
+function getDueDateTime() {
+  if (!dueDateInput.value || !dueTimeInput.value) return null;
+  const dueAt = new Date(`${dueDateInput.value}T${dueTimeInput.value}`);
+  return Number.isFinite(dueAt.getTime()) ? dueAt : null;
+}
+
+function getNextDailyOccurrence(dueAt, now, repeatTime) {
+  const next = new Date(dueAt);
+  const [hours, minutes] = repeatTime.split(":").map(Number);
+
+  do {
+    next.setDate(next.getDate() + 1);
+    next.setHours(hours, minutes, 0, 0);
+  } while (next <= now);
+
+  return next;
+}
+
 function renderAlarms() {
   sortAlarms();
   alarmList.replaceChildren();
+  const activeRingingAlarm = getRingingAlarm();
 
   for (const alarm of alarms) {
     const item = document.createElement("li");
@@ -657,16 +798,60 @@ function renderAlarms() {
     ringtone.className = "alarm-ringtone";
     ringtone.textContent = `Ringtone: ${getRingtoneName(alarm.ringtone)}`;
     details.append(ringtone);
+    if (alarm.repeatDaily) {
+      const repeat = document.createElement("span");
+      repeat.className = "alarm-repeat";
+      repeat.textContent = "Repeats every day";
+      const streak = document.createElement("span");
+      streak.className = "alarm-streak";
+      const streakCount = alarm.streakCount || 0;
+      streak.textContent = `STREAK: ${streakCount} DAY${streakCount === 1 ? "" : "S"}`;
+      details.append(repeat, streak);
+    }
     item.append(details);
 
     const actions = document.createElement("div");
     actions.className = "alarm-actions";
-    if (alarm.fired) {
+    if (alarm.ringing && alarm.id === activeRingingAlarm?.id) {
+      if (alarm.priority === "important") {
+        const taskNotice = document.createElement("span");
+        taskNotice.className = "alarm-fired";
+        taskNotice.textContent = "Complete tasks in the alarm popup";
+        actions.append(taskNotice);
+      } else {
+        const stopButton = document.createElement("button");
+        stopButton.type = "button";
+        stopButton.className = "stop-alarm-item-button";
+        stopButton.textContent = "Stop";
+        stopButton.setAttribute("aria-label", `Stop ${alarm.name}`);
+        stopButton.addEventListener("click", () => stopAlarm(alarm.id));
+        actions.append(stopButton);
+      }
+    } else if (alarm.ringing) {
+      const waiting = document.createElement("span");
+      waiting.className = "alarm-fired";
+      waiting.textContent = "Waiting to ring";
+      actions.append(waiting);
+    } else if (alarm.fired) {
       const fired = document.createElement("span");
       fired.className = "alarm-fired";
       fired.textContent = "Alarm sounded";
       actions.append(fired);
+    } else if (
+      activeRingingAlarm &&
+      Date.parse(alarm.dueAt) <= Date.now()
+    ) {
+      const waiting = document.createElement("span");
+      waiting.className = "alarm-fired";
+      waiting.textContent = "Waiting to ring";
+      actions.append(waiting);
     }
+
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.textContent = "Edit";
+    editButton.addEventListener("click", () => editAlarm(alarm.id));
+    actions.append(editButton);
 
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
@@ -679,10 +864,124 @@ function renderAlarms() {
   }
 
   emptyMessage.hidden = alarms.length > 0;
+  updateStreakStats();
+}
+
+function updateAlarmAlert() {
+  const activeAlarm = getRingingAlarm();
+  if (!activeAlarm) {
+    if (alarmDialog.open) alarmDialog.close();
+    activeImportantChallenge = null;
+    activeDialogAlarmId = null;
+    return;
+  }
+
+  if (activeDialogAlarmId !== activeAlarm.id) {
+    alarmWakeSlider.value = "0";
+    activeDialogAlarmId = activeAlarm.id;
+  }
+  const isImportant = activeAlarm.priority === "important";
+  alarmSnoozeButton.hidden = isImportant;
+  alarmWakeSliderWrap.hidden = isImportant;
+  alarmStopButton.hidden = !isImportant;
+  importantAlarmTasks.hidden = !isImportant;
+  alarmStopButton.textContent = isImportant ? "Check answers & stop" : "Stop alarm";
+  alarmDialogMessage.textContent = `"${activeAlarm.name}" is ringing.`;
+  alarmDialog.dataset.alarmPriority = activeAlarm.priority || "regular";
+  if (isImportant) prepareImportantChallenge(activeAlarm.id);
+  else activeImportantChallenge = null;
+  if (!alarmDialog.open) alarmDialog.showModal();
+}
+
+function prepareImportantChallenge(alarmId) {
+  if (activeImportantChallenge?.alarmId === alarmId) return;
+
+  const firstNumber = Math.floor(Math.random() * 10) + 1;
+  const secondNumber = Math.floor(Math.random() * 10) + 1;
+  const useAddition = Math.random() < 0.5;
+  const largerNumber = Math.max(firstNumber, secondNumber);
+  const smallerNumber = Math.min(firstNumber, secondNumber);
+  const leftNumber = useAddition ? firstNumber : largerNumber;
+  const rightNumber = useAddition ? secondNumber : smallerNumber;
+  const answer = useAddition
+    ? firstNumber + secondNumber
+    : largerNumber - smallerNumber;
+  const phrases = [
+    "wake up and shine",
+    "today is a fresh start",
+    "ready for a new day"
+  ];
+  const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+
+  activeImportantChallenge = { alarmId, answer, phrase, completed: false };
+  alarmMathQuestion.textContent = `Solve: ${leftNumber} ${useAddition ? "+" : "-"} ${rightNumber} =`;
+  alarmMathAnswer.value = "";
+  alarmPhrase.textContent = phrase;
+  alarmPhraseAnswer.value = "";
+  alarmTaskStatus.textContent = "";
+}
+
+function completeImportantAlarmTasks(alarm) {
+  const challenge = activeImportantChallenge;
+  if (!alarm || alarm.priority !== "important" || challenge?.alarmId !== alarm.id) return;
+
+  const mathIsCorrect = alarmMathAnswer.value !== "" &&
+    Number(alarmMathAnswer.value) === challenge.answer;
+  const phraseIsCorrect = alarmPhraseAnswer.value.trim().toLowerCase().replace(/\s+/g, " ") ===
+    challenge.phrase;
+  if (!mathIsCorrect || !phraseIsCorrect) {
+    alarmTaskStatus.textContent = "Both answers need to be correct to stop the alarm.";
+    (mathIsCorrect ? alarmPhraseAnswer : alarmMathAnswer).focus();
+    return;
+  }
+
+  challenge.completed = true;
+  stopAlarm(alarm.id);
+}
+
+function getRingingAlarm() {
+  return alarms.find((alarm) => alarm.ringing);
+}
+
+function editAlarm(id) {
+  const alarm = alarms.find((item) => item.id === id);
+  if (!alarm) return;
+
+  editingAlarmId = alarm.id;
+  nameInput.value = alarm.name;
+  const [dueDate, dueTime] = formatDateTimeLocal(new Date(alarm.dueAt)).split("T");
+  dueDateInput.value = dueDate;
+  dueTimeInput.value = dueTime;
+  repeatDailyInput.checked = alarm.repeatDaily === true;
+  form.querySelectorAll('input[name="priority"]').forEach((radio) => {
+    radio.checked = radio.value === alarm.priority;
+  });
+  form.querySelectorAll('input[name="ringtone"]').forEach((radio) => {
+    radio.checked = radio.value === alarm.ringtone;
+  });
+
+  formTitle.textContent = "Edit an alarm";
+  form.querySelector('button[type="submit"]').textContent = "Save changes";
+  cancelEditButton.hidden = false;
+  updateRingtonePicker();
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function resetAlarmForm() {
+  editingAlarmId = null;
+  form.reset();
+  formTitle.textContent = "Add an alarm";
+  form.querySelector('button[type="submit"]').textContent = "Add";
+  cancelEditButton.hidden = true;
+  updateRingtonePicker();
 }
 
 function deleteAlarm(id) {
   const alarm = alarms.find((item) => item.id === id);
+  if (alarm?.ringing && alarm.priority === "important") {
+    showStatus("Complete both tasks in the alarm popup before deleting this important alarm.");
+    return;
+  }
   if (!alarm || !window.confirm(`Delete the alarm "${alarm.name}"?`)) return;
 
   const previousAlarms = alarms;
@@ -693,7 +992,10 @@ function deleteAlarm(id) {
     return;
   }
 
+  stopAlarmRingtone(id);
+  if (editingAlarmId === id) resetAlarmForm();
   renderAlarms();
+  updateAlarmAlert();
   cleanupOrphanedRingtones().catch(() => {
     showStatus("The alarm was deleted, but old ringtone data could not be cleaned up.");
   });
@@ -755,6 +1057,15 @@ async function cleanupOrphanedRingtones() {
 
 function updateClock() {
   const now = new Date();
+  updateTheme(now);
+  const hour = now.getHours();
+  timeGreeting.textContent = hour >= 5 && hour < 12
+    ? "Rise & shine, sleepyhead! ☀️"
+    : hour >= 12 && hour < 18
+      ? "Hope your day is going gently. 🌼"
+      : hour >= 18 && hour < 22
+        ? "Take it slow this evening. 🌙"
+        : "Sweet dreams, sleepyhead. ✨";
   clock.dateTime = now.toISOString();
   clock.textContent = new Intl.DateTimeFormat(undefined, {
     hour: "numeric",
@@ -767,78 +1078,200 @@ function updateClock() {
     month: "short",
     day: "numeric"
   }).format(now);
+  updateNextAlarmCountdown(now);
+}
+
+function updateNextAlarmCountdown(now) {
+  const nextAlarm = alarms
+    .filter((alarm) => !alarm.ringing && !alarm.fired && Date.parse(alarm.dueAt) > now.getTime())
+    .sort((first, second) => Date.parse(first.dueAt) - Date.parse(second.dueAt))[0];
+
+  if (!nextAlarm) {
+    nextAlarmCountdown.textContent = alarms.length
+      ? "No upcoming alarms. Enjoy the quiet. 🌙"
+      : "No alarms yet. Rest easy. ☁️";
+    return;
+  }
+
+  const minutesUntilAlarm = Math.ceil((Date.parse(nextAlarm.dueAt) - now.getTime()) / 60000);
+  const hours = Math.floor(minutesUntilAlarm / 60);
+  const minutes = minutesUntilAlarm % 60;
+  const timeUntilAlarm = hours > 0
+    ? `${hours}h ${minutes}m`
+    : `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  nextAlarmCountdown.textContent = `Next up: ${nextAlarm.name} in ${timeUntilAlarm}`;
+}
+
+function updateTheme(now) {
+  const scheduledTheme = now.getHours() >= 8 && now.getHours() < 20 ? "light" : "dark";
+  if (scheduledTheme !== currentThemePeriod || !nextThemeBoundary || now >= nextThemeBoundary) {
+    currentThemePeriod = scheduledTheme;
+    manualThemeOverride = null;
+    nextThemeBoundary = new Date(now);
+    nextThemeBoundary.setHours(scheduledTheme === "light" ? 20 : 8, 0, 0, 0);
+    if (nextThemeBoundary <= now) nextThemeBoundary.setDate(nextThemeBoundary.getDate() + 1);
+  }
+
+  applyTheme(manualThemeOverride || scheduledTheme);
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  lightModeButton.setAttribute("aria-pressed", String(theme === "light"));
+  darkModeButton.setAttribute("aria-pressed", String(theme === "dark"));
+}
+
+function chooseTheme(theme) {
+  updateTheme(new Date());
+  manualThemeOverride = theme;
+  applyTheme(theme);
 }
 
 async function requestNotificationPermission() {
-  if (!("Notification" in window) || Notification.permission !== "default") return;
+  if (!("Notification" in window)) {
+    showStatus("This browser cannot show system notifications. Keep this page open to see alarms.");
+    return;
+  }
+  if (Notification.permission === "denied") {
+    showStatus("Allow notifications for this site in your browser settings to see alarms over other tabs.");
+    return;
+  }
+  if (Notification.permission !== "default") return;
 
   try {
-    await Notification.requestPermission();
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      showStatus("Allow notifications for this site in your browser settings to see alarms over other tabs.");
+    }
   } catch (error) {
-    showStatus("Notifications are unavailable. Keep this page open to see alarms when they are due.");
+    showStatus("Notifications could not be enabled. Check this site's browser notification settings.");
   }
 }
 
-async function checkAlarms() {
+function checkAlarms() {
   if (!ringtoneReady) return;
 
   const now = Date.now();
-  const dueAlarms = alarms.filter((alarm) => !alarm.fired && Date.parse(alarm.dueAt) <= now);
-  const importantAlarmsDue = alarms.filter((alarm) =>
-    alarm.priority === "important" &&
-    !alarm.stopped &&
-    Date.parse(alarm.dueAt) <= now
-  );
-  if (dueAlarms.length === 0 && importantAlarmsDue.length === 0) return;
+  const dueAlarms = [];
+  if (!getRingingAlarm()) {
+    const nextDueAlarm = alarms
+      .filter((alarm) => !alarm.ringing && !alarm.fired && Date.parse(alarm.dueAt) <= now)
+      .sort((first, second) => Date.parse(first.dueAt) - Date.parse(second.dueAt))[0];
+    if (nextDueAlarm) dueAlarms.push(nextDueAlarm);
+  }
+  let alarmsChanged = dueAlarms.length > 0;
 
   for (const alarm of dueAlarms) {
-    alarm.fired = true;
+    alarm.ringing = true;
+    alarm.stopped = false;
+    if (alarm.repeatDaily) {
+      alarm.ringingSince = new Date(now).toISOString();
+      alarm.dueAt = getNextDailyOccurrence(new Date(alarm.dueAt), new Date(now), alarm.repeatTime).toISOString();
+      alarm.fired = false;
+    } else {
+      alarm.fired = true;
+    }
   }
 
-  const names = dueAlarms.map((alarm) => alarm.name).join(", ");
-  let notified = false;
+  const overdueRingingDailyAlarms = alarms.filter((alarm) =>
+    alarm.ringing &&
+    alarm.repeatDaily &&
+    Date.parse(alarm.dueAt) <= now
+  );
+  for (const alarm of overdueRingingDailyAlarms) {
+    alarm.dueAt = getNextDailyOccurrence(new Date(alarm.dueAt), new Date(now), alarm.repeatTime).toISOString();
+    alarm.fired = false;
+    alarm.stopped = false;
+    alarmsChanged = true;
+  }
 
   if (dueAlarms.length > 0 && "Notification" in window && Notification.permission === "granted") {
     try {
-      new Notification("Your Trusty Alarm", { body: `Alarm due: ${names}` });
-      notified = true;
+      const names = dueAlarms.map((alarm) => alarm.name).join(", ");
+      new Notification("Your Trusty Alarm", {
+        body: `Alarm due: ${names}`,
+        requireInteraction: true,
+        tag: "your-trusty-alarm-alarm"
+      });
     } catch (error) {
       showStatus("A notification could not be shown. Keep this page open to see alarms when they are due.");
     }
   }
 
-  let startImportantLoop = false;
-  if (importantAlarmsDue.length > 0) {
-    const importantNames = importantAlarmsDue.map((alarm) => alarm.name).join(", ");
-    const importantMessage = `Important alarm due: ${importantNames}`;
-    if (alarmAlertMessage.textContent !== importantMessage) {
-      alarmAlertMessage.textContent = importantMessage;
-    }
-    alarmAlert.hidden = false;
-    if (!importantAlarmLoopActive) {
-      importantAlarmLoopActive = true;
-      stopAlarmButton.hidden = true;
-      startImportantLoop = true;
-    }
-  } else if (dueAlarms.length > 0 && !notified) {
-    alarmAlertMessage.textContent = `Alarm due: ${names}`;
-    alarmAlert.hidden = false;
-    stopAlarmButton.hidden = true;
-  }
-
-  if (dueAlarms.length > 0) {
+  if (alarmsChanged) {
     saveAlarms();
     renderAlarms();
   }
-  for (const alarm of dueAlarms.filter((item) => item.priority !== "important")) {
-    await playRingtone(alarm.ringtone, true);
+
+  const activeAlarm = getRingingAlarm();
+  if (activeAlarm) startAlarmRingtone(activeAlarm);
+
+  updateAlarmAlert();
+}
+
+function stopAlarm(id) {
+  const alarm = alarms.find((item) => item.id === id);
+  if (!alarm || !alarm.ringing) return;
+  if (
+    alarm.priority === "important" &&
+    (activeImportantChallenge?.alarmId !== id || !activeImportantChallenge.completed)
+  ) return;
+
+  let streakReset = false;
+  if (alarm.repeatDaily) {
+    const ringingSince = Date.parse(alarm.ringingSince);
+    const ringingDuration = Date.now() - ringingSince;
+    const stoppedInTime = Number.isFinite(ringingSince) &&
+      ringingDuration >= 0 &&
+      ringingDuration <= 5 * 60 * 1000;
+    const snoozedThreeTimes = alarm.snoozesThisOccurrence >= 3;
+    if (stoppedInTime && !snoozedThreeTimes) {
+      alarm.streakCount = (alarm.streakCount || 0) + 1;
+    } else {
+      alarm.streakCount = 0;
+      streakReset = true;
+    }
+    alarm.snoozesThisOccurrence = 0;
+    alarm.ringingSince = null;
   }
 
-  if (startImportantLoop && importantAlarmLoopActive) {
-    stopAlarmButton.hidden = false;
-    const started = await playRingtone(importantRingtone.id, true);
-    if (!started) showStatus("Important alarm is due, but its sound could not start. Press Stop to dismiss it.");
+  alarm.ringing = false;
+  alarm.stopped = true;
+  stopAlarmRingtone(id);
+  const saved = saveAlarms();
+  renderAlarms();
+  showStatus(saved
+    ? `"${alarm.name}" stopped.${streakReset ? " Streak reset." : ""}`
+    : `"${alarm.name}" stopped, but its stopped status could not be saved.`);
+  checkAlarms();
+}
+
+function snoozeAlarm(id) {
+  const alarm = alarms.find((item) => item.id === id);
+  if (!alarm || !alarm.ringing || alarm.priority === "important") return;
+
+  let streakBroken = false;
+  if (alarm.repeatDaily) {
+    const previousSnoozes = alarm.snoozesThisOccurrence || 0;
+    alarm.snoozesThisOccurrence = Math.min(previousSnoozes + 1, 3);
+    if (alarm.snoozesThisOccurrence === 3 && previousSnoozes < 3) {
+      alarm.streakCount = 0;
+      streakBroken = true;
+    }
   }
+
+  alarm.ringing = false;
+  alarm.ringingSince = null;
+  alarm.fired = false;
+  alarm.stopped = false;
+  alarm.dueAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  stopAlarmRingtone(id);
+  const saved = saveAlarms();
+  renderAlarms();
+  showStatus(saved
+    ? `"${alarm.name}" snoozed for 5 minutes.${streakBroken ? " Streak broken after 3 snoozes." : ""}`
+    : `"${alarm.name}" snoozed, but its snooze could not be saved.`);
+  checkAlarms();
 }
 
 recordButton.addEventListener("click", startRingtoneRecording);
@@ -854,43 +1287,48 @@ stopButton.addEventListener("click", () => {
   recorder.stop();
 });
 
-stopAlarmButton.addEventListener("click", () => {
-  const now = Date.now();
-  for (const alarm of alarms) {
-    if (alarm.priority === "important" && Date.parse(alarm.dueAt) <= now) {
-      alarm.stopped = true;
-    }
-  }
-
-  importantAlarmLoopActive = false;
-  importantAlarmAudio.loop = false;
-  importantAlarmAudio.pause();
-  importantAlarmAudio.currentTime = 0;
-  stopAlarmButton.hidden = true;
-  alarmAlert.hidden = true;
-  renderAlarms();
-  const saved = saveAlarms();
-  showStatus(saved
-    ? "Important alarm stopped."
-    : "Important alarm stopped, but its stopped status could not be saved.");
-});
-
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
+  const wasEditing = editingAlarmId !== null;
+  const existingAlarm = wasEditing ? alarms.find((alarm) => alarm.id === editingAlarmId) : null;
+  if (wasEditing && !existingAlarm) {
+    showStatus("This alarm could not be found. Choose it again from your alarm list.");
+    resetAlarmForm();
+    return;
+  }
+
   const name = nameInput.value.trim();
-  const dueAt = new Date(dueInput.value);
+  const dueAt = getDueDateTime();
   const priorityInput = form.querySelector('input[name="priority"]:checked');
   const priority = priorityInput?.value;
   const ringtoneInput = form.querySelector('input[name="ringtone"]:checked');
   const ringtoneIsBuiltIn = builtInRingtones.some((ringtone) => ringtone.id === ringtoneInput?.value);
   const ringtoneIsSavedCustom = savedRingtones.some((ringtone) => ringtone.id === ringtoneInput?.value);
-  if (!name || !dueInput.value || !Number.isFinite(dueAt.getTime())) {
+  if (!name || !dueAt) {
     showStatus("Enter an alarm name and a valid due date and time.");
+    return;
+  }
+  const proposedAlarm = {
+    dueAt: dueAt.toISOString(),
+    repeatDaily: repeatDailyInput.checked,
+    repeatTime: repeatDailyInput.checked ? formatAlarmTime(dueAt) : null,
+    repeatStartAt: repeatDailyInput.checked ? dueAt.toISOString() : null
+  };
+  const conflictingAlarm = alarms.some((alarm) =>
+    alarm.id !== existingAlarm?.id &&
+    alarmSchedulesOverlap(proposedAlarm, alarm)
+  );
+  if (conflictingAlarm) {
+    showStatus("There is already an alarm at that date and time. Choose a different date or time.");
     return;
   }
   if (priority !== "regular" && priority !== "important") {
     showStatus("Choose whether this alarm is Regular or Important.");
+    return;
+  }
+  if (existingAlarm?.ringing && existingAlarm.priority === "important" && priority !== "important") {
+    showStatus("Complete both tasks in the alarm popup before changing this important alarm.");
     return;
   }
   if (priority === "regular" && (!ringtoneInput || (!ringtoneIsBuiltIn && !ringtoneIsSavedCustom))) {
@@ -898,27 +1336,86 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
-  alarms.push({
-    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  const updatedAlarm = {
+    id: existingAlarm?.id || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     name,
     dueAt: dueAt.toISOString(),
     priority,
     ringtone: priority === "important" ? importantRingtone.id : ringtoneInput.value,
+    repeatDaily: repeatDailyInput.checked,
+    repeatTime: repeatDailyInput.checked ? formatAlarmTime(dueAt) : null,
+    repeatStartAt: repeatDailyInput.checked ? dueAt.toISOString() : null,
+    ringing: existingAlarm?.ringing === true,
+    ...(repeatDailyInput.checked ? {
+      streakCount: existingAlarm?.repeatDaily ? existingAlarm.streakCount || 0 : 0,
+      snoozesThisOccurrence: existingAlarm?.repeatDaily
+        ? existingAlarm.snoozesThisOccurrence || 0
+        : 0,
+      ringingSince: existingAlarm?.repeatDaily && existingAlarm.ringing
+        ? existingAlarm.ringingSince
+        : null
+    } : {}),
     stopped: false,
-    fired: false
-  });
+    fired: existingAlarm?.ringing === true
+      ? dueAt.getTime() <= Date.now()
+      : false
+  };
 
-  if (saveAlarms()) showStatus("Alarm saved on this device.");
+  if (existingAlarm) {
+    const alarmIndex = alarms.indexOf(existingAlarm);
+    alarms[alarmIndex] = updatedAlarm;
+    if (!saveAlarms()) {
+      alarms[alarmIndex] = existingAlarm;
+      renderAlarms();
+      return;
+    }
+    showStatus("Alarm updated and saved on this device.");
+    if (updatedAlarm.ringing) {
+      stopAlarmRingtone(updatedAlarm.id);
+      startAlarmRingtone(updatedAlarm);
+    }
+  } else {
+    alarms.push(updatedAlarm);
+    if (saveAlarms()) showStatus("Alarm saved on this device.");
+  }
+
   renderAlarms();
-  form.reset();
-  updateRingtonePicker();
-  await requestNotificationPermission();
+  updateAlarmAlert();
+  resetAlarmForm();
+  if (!wasEditing) await requestNotificationPermission();
   checkAlarms();
 });
 
+cancelEditButton.addEventListener("click", resetAlarmForm);
+alarmDialog.addEventListener("cancel", (event) => event.preventDefault());
+alarmSnoozeButton.addEventListener("click", () => {
+  const alarm = getRingingAlarm();
+  if (alarm) snoozeAlarm(alarm.id);
+});
+alarmWakeSlider.addEventListener("input", () => {
+  if (Number(alarmWakeSlider.value) < 100) return;
+  const alarm = getRingingAlarm();
+  if (alarm && alarm.priority !== "important") stopAlarm(alarm.id);
+});
+alarmWakeSlider.addEventListener("change", () => {
+  if (Number(alarmWakeSlider.value) < 100) alarmWakeSlider.value = "0";
+});
+alarmStopButton.addEventListener("click", () => {
+  const alarm = getRingingAlarm();
+  if (!alarm) return;
+  if (alarm.priority === "important") {
+    completeImportantAlarmTasks(alarm);
+  } else {
+    stopAlarm(alarm.id);
+  }
+});
+lightModeButton.addEventListener("click", () => chooseTheme("light"));
+darkModeButton.addEventListener("click", () => chooseTheme("dark"));
 nameInput.addEventListener("input", updateRingtonePicker);
-dueInput.addEventListener("input", updateRingtonePicker);
-dueInput.addEventListener("change", updateRingtonePicker);
+for (const dueInput of [dueDateInput, dueTimeInput]) {
+  dueInput.addEventListener("input", updateRingtonePicker);
+  dueInput.addEventListener("change", updateRingtonePicker);
+}
 form.querySelectorAll('input[name="priority"]').forEach((radio) => {
   radio.addEventListener("change", updateRingtonePicker);
 });

@@ -16,10 +16,28 @@
           <time id="clock" class="clock" aria-live="off">--:--:--</time>
           <time id="current-date" class="clock-date">---</time>
         </div>
+        <p id="next-alarm-countdown" class="next-alarm-countdown" aria-live="polite"></p>
       </section>
       <div class="app-heading">
         <h1>Your Trusty Alarm</h1>
+        <p id="time-greeting" class="time-greeting"></p>
         <p class="tagline">Set an alarm and keep this page open to be notified when it is due.</p>
+        <p class="notification-help">Allow browser notifications to see alarm alerts over other tabs. Alarms cannot alert while the browser is closed.</p>
+        <div class="streak-stats" aria-label="Streak statistics" aria-live="polite">
+          <div class="streak-stat">
+            <span class="streak-stat-label">Longest current streak</span>
+            <strong id="current-streak-stat" class="streak-stat-value">0 days</strong>
+          </div>
+          <div class="streak-stat">
+            <span class="streak-stat-label">Best streak ever</span>
+            <strong id="best-streak-stat" class="streak-stat-value">0 days</strong>
+          </div>
+        </div>
+        <div class="theme-controls" role="group" aria-label="Color mode">
+          <button id="light-mode-button" type="button" aria-pressed="false">Light mode</button>
+          <button id="dark-mode-button" type="button" aria-pressed="false">Dark mode</button>
+        </div>
+        <p class="theme-help">Default: light from 8 AM to 8 PM, dark from 8 PM to 8 AM. Your choice lasts until the next switch.</p>
       </div>
       <aside class="ringtone-card">
         <h2>Custom ringtones</h2>
@@ -39,16 +57,24 @@
     </header>
 
     <section class="alarm-card">
-      <h2>Add an alarm</h2>
+      <h2 id="alarm-form-title">Add an alarm</h2>
       <form id="alarm-form">
         <div class="form-field">
           <label for="alarm-name">Alarm</label>
           <input id="alarm-name" name="alarm" type="text" maxlength="60" placeholder="e.g. Get ready" required>
         </div>
         <div class="form-field">
-          <label for="alarm-due">Due date and time</label>
-          <input id="alarm-due" name="due" type="datetime-local" required>
+          <label for="alarm-due-date">Due date</label>
+          <input id="alarm-due-date" name="due-date" type="date" required>
         </div>
+        <div class="form-field">
+          <label for="alarm-due-time">Due time</label>
+          <input id="alarm-due-time" name="due-time" type="time" required>
+        </div>
+        <label class="repeat-option" for="alarm-repeat-daily">
+          <input id="alarm-repeat-daily" name="repeat-daily" type="checkbox">
+          Repeat every day
+        </label>
         <fieldset class="priority-picker">
           <legend>Alarm priority</legend>
           <div class="priority-options">
@@ -93,22 +119,40 @@
           <button type="button" data-preview-ringtone="important-alarm">Preview</button>
         </div>
         <button type="submit">Add</button>
+        <button id="cancel-edit-button" type="button" hidden>Cancel edit</button>
       </form>
       <p id="app-status" class="app-status" role="status" aria-live="polite"></p>
-      <div id="alarm-alert" class="alarm-alert" role="alert" hidden>
-        <p id="alarm-alert-message"></p>
-        <button id="stop-alarm-button" type="button" hidden>Stop important alarm</button>
-      </div>
     </section>
 
     <section class="alarms-section">
       <h2>Your alarms</h2>
       <ol id="alarm-list" class="alarm-list" aria-live="polite"></ol>
-      <p id="empty-message" class="empty-message">No alarms yet.</p>
+      <p id="empty-message" class="empty-message">No alarms yet. Add one above to plan a gentler morning. ☁️</p>
     </section>
   </main>
 
-  <audio id="important-alarm-audio" hidden></audio>
+  <dialog id="alarm-dialog" class="alarm-dialog" aria-labelledby="alarm-dialog-title" aria-describedby="alarm-dialog-message">
+    <p class="alarm-dialog-label">Alarm ringing</p>
+    <h2 id="alarm-dialog-title">Time for your alarm</h2>
+    <p id="alarm-dialog-message"></p>
+    <label id="alarm-wake-slider-wrap" class="alarm-wake-slider-wrap" for="alarm-wake-slider" hidden>
+      <span>Slide to wake up</span>
+      <input id="alarm-wake-slider" class="alarm-wake-slider" type="range" min="0" max="100" value="0" aria-label="Slide all the way to stop the alarm">
+    </label>
+    <section id="important-alarm-tasks" class="important-alarm-tasks" aria-label="Important alarm tasks" hidden>
+      <p>Complete both tasks to stop this important alarm.</p>
+      <label for="alarm-math-answer" id="alarm-math-question"></label>
+      <input id="alarm-math-answer" type="number" min="0" step="1" inputmode="numeric" autocomplete="off">
+      <label for="alarm-phrase-answer">Type this phrase: <strong id="alarm-phrase"></strong></label>
+      <input id="alarm-phrase-answer" type="text" maxlength="60" autocomplete="off">
+      <p id="alarm-task-status" class="alarm-task-status" role="status" aria-live="polite"></p>
+    </section>
+    <div class="alarm-dialog-actions">
+      <button id="alarm-snooze-button" class="alarm-dialog-snooze" type="button">Snooze 5 minutes</button>
+      <button id="alarm-stop-button" class="alarm-dialog-stop" type="button">Stop alarm</button>
+    </div>
+  </dialog>
+
   <script src="script.js"></script>
 </body>
 </html>

@@ -1,3 +1,62 @@
+:root {
+  color-scheme: light;
+  --page-background: #fbf3eb;
+  --surface-background: #fffaf4;
+  --text-color: #382f42;
+  --heading-color: #423247;
+  --muted-color: #796c7c;
+  --border-color: rgb(66 50 71 / 12%);
+  --input-background: #fffdf9;
+  --input-border: #d7c8cd;
+  --surface-shadow: 0 12px 32px rgb(63 45 63 / 8%);
+  --clock-background: #f5e6df;
+  --clock-text: #423247;
+  --clock-muted: #796c7c;
+  --soft-background: #f5e9e3;
+  --alert-text: #4a2d3d;
+  --alert-background: #ffcfbf;
+  --priority-text: #5a4b60;
+  --priority-background: #f0e7eb;
+  --important-priority-text: #7b3b40;
+  --important-priority-background: #ffe0cf;
+  --alarm-fired-color: #a64e58;
+  --repeat-color: #806073;
+  --accent-color: #ff9a8b;
+  --highlight-color: #ffe082;
+  --radius-card: 28px;
+  --radius-control: 18px;
+  --radius-pill: 999px;
+  --font-body: "Nunito", "Quicksand", "Trebuchet MS", system-ui, sans-serif;
+  --font-display: "Quicksand", "Nunito", "Trebuchet MS", system-ui, sans-serif;
+  --card-shadow: 0 14px 36px rgb(63 45 63 / 9%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page-background: #141627;
+  --surface-background: #1f2238;
+  --text-color: #fff8ee;
+  --heading-color: #fff8ee;
+  --muted-color: #c3bbcb;
+  --border-color: rgb(255 248 238 / 8%);
+  --input-background: #191b30;
+  --input-border: #49445f;
+  --surface-shadow: 0 14px 36px rgb(0 0 0 / 24%);
+  --clock-background: #1f2238;
+  --clock-text: #fff8ee;
+  --clock-muted: #d0c6d6;
+  --soft-background: #302d45;
+  --alert-text: #fff8ee;
+  --alert-background: #703b52;
+  --priority-text: #e5dbe8;
+  --priority-background: #302d45;
+  --important-priority-text: #ffddd0;
+  --important-priority-background: #63384a;
+  --alarm-fired-color: #ffe082;
+  --repeat-color: #e0b6ca;
+  --card-shadow: 0 14px 36px rgb(0 0 0 / 24%);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -8,8 +67,8 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   font-size: 18px;
   line-height: 1.5;
-  color: #183044;
-  background: #eef4f7;
+  color: var(--text-color);
+  background: var(--page-background);
 }
 
 main {
@@ -28,20 +87,93 @@ main {
 }
 
 .app-heading {
-  align-self: center;
+  align-self: start;
   min-width: 0;
 }
 
 h1 {
   margin: 0;
-  color: #123b55;
+  color: var(--heading-color);
   font-size: clamp(1.7rem, 5vw, 2.5rem);
   line-height: 1.15;
 }
 
 .tagline {
   margin: 5px 0 0;
-  color: #536b79;
+  color: var(--muted-color);
+}
+
+.notification-help {
+  margin: 5px 0 0;
+  color: var(--muted-color);
+  font-size: 0.82rem;
+}
+
+.streak-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.streak-stat {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 2px solid #78d22f;
+  border-radius: 8px;
+  background: #15313c;
+  box-shadow: 0 3px 0 #457c20;
+}
+
+.streak-stat-label {
+  display: block;
+  color: #e2edf0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.streak-stat-value {
+  display: block;
+  color: #c8ff6a;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+}
+
+.theme-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.theme-controls button {
+  min-width: 100px;
+  min-height: 36px;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  background: var(--surface-background);
+  font-size: 0.9rem;
+}
+
+.theme-controls button[aria-pressed="true"] {
+  border-color: #087c86;
+  color: #fff;
+  background: #087c86;
+}
+
+.theme-controls button:not([aria-pressed="true"]):hover {
+  background: var(--soft-background);
+}
+
+.theme-help {
+  margin: 6px 0 0;
+  color: var(--muted-color);
+  font-size: 0.82rem;
 }
 
 .clock-card,
@@ -50,10 +182,10 @@ h1 {
 .alarms-section {
   margin-top: 12px;
   padding: 18px;
-  border: 1px solid #d5e2e8;
+  border: 1px solid var(--border-color);
   border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgb(22 61 82 / 7%);
+  background: var(--surface-background);
+  box-shadow: var(--surface-shadow);
 }
 
 .clock-card {
@@ -61,8 +193,8 @@ h1 {
   margin-top: 0;
   padding: 12px 16px;
   text-align: left;
-  background: #123b55;
-  color: #fff;
+  background: var(--clock-background);
+  color: var(--clock-text);
 }
 
 .app-header .ringtone-card {
@@ -136,15 +268,30 @@ h1 {
   gap: 6px;
 }
 
+.alarm-actions button {
+  min-width: 60px;
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+
+.alarm-actions .delete-button {
+  background: #9a3e3e;
+}
+
+.alarm-actions .delete-button:hover {
+  background: #7f2e2e;
+}
+
 .custom-ringtone-group {
   min-width: 0;
   padding: 8px 10px;
-  border: 1px solid #d5e2e8;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
 }
 
 .custom-ringtone-group summary {
-  color: #123b55;
+  color: var(--heading-color);
   font-weight: 700;
   cursor: pointer;
 }
@@ -162,7 +309,7 @@ h1 {
 
 .custom-ringtone-empty {
   margin: 8px 0 0;
-  color: #536b79;
+  color: var(--muted-color);
   font-size: 0.85rem;
 }
 
@@ -181,7 +328,7 @@ h1 {
 
 .ringtone-card .ringtone-status {
   margin: 5px 0 0;
-  color: #536b79;
+  color: var(--muted-color);
   font-size: 0.78rem;
 }
 
@@ -191,7 +338,7 @@ h1 {
 
 .section-label {
   margin: 0;
-  color: #c8dce7;
+  color: var(--clock-muted);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -213,14 +360,14 @@ h1 {
 }
 
 .clock-date {
-  color: #c8dce7;
+  color: var(--clock-muted);
   font-size: 0.9rem;
   white-space: nowrap;
 }
 
 h2 {
   margin: 0 0 10px;
-  color: #123b55;
+  color: var(--heading-color);
   font-size: 1.4rem;
 }
 
@@ -235,10 +382,27 @@ form {
   min-width: 0;
 }
 
+.repeat-option {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.repeat-option input[type="checkbox"] {
+  width: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  accent-color: #087c86;
+}
+
 .first-alarm-note {
   grid-column: 1 / -1;
   margin: 4px 0;
-  color: #536b79;
+  color: var(--muted-color);
   font-size: 0.95rem;
 }
 
@@ -247,13 +411,13 @@ form {
   min-width: 0;
   margin: 4px 0;
   padding: 10px 12px;
-  border: 1px solid #d5e2e8;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
 }
 
 .priority-picker legend {
   padding: 0 6px;
-  color: #123b55;
+  color: var(--heading-color);
   font-weight: 700;
 }
 
@@ -284,13 +448,13 @@ form {
   min-width: 0;
   margin: 4px 0;
   padding: 12px;
-  border: 1px solid #d5e2e8;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
 }
 
 .ringtone-picker legend {
   padding: 0 6px;
-  color: #123b55;
+  color: var(--heading-color);
   font-weight: 700;
 }
 
@@ -311,7 +475,7 @@ form {
   justify-content: space-between;
   gap: 8px;
   padding: 6px 8px;
-  border: 1px solid #d5e2e8;
+  border: 1px solid var(--border-color);
   border-radius: 9px;
 }
 
@@ -366,7 +530,7 @@ form {
   gap: 10px;
   margin: 4px 0;
   padding: 10px 12px;
-  border: 1px solid #d5e2e8;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
 }
 
@@ -392,10 +556,10 @@ input {
   min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid #b9cbd4;
+  border: 1px solid var(--input-border);
   border-radius: 9px;
   color: inherit;
-  background: #fff;
+  background: var(--input-background);
   font: inherit;
 }
 
@@ -423,44 +587,119 @@ button:hover {
 }
 
 .app-status,
-.ringtone-status,
-.alarm-alert {
+.ringtone-status {
   margin: 12px 0 0;
-  color: #536b79;
+  color: var(--muted-color);
   font-size: 0.95rem;
 }
 
-.alarm-alert {
+.alarm-dialog {
+  width: min(90vw, 560px);
+  max-width: 560px;
+  padding: 30px;
+  border: 2px solid var(--border-color);
+  border-radius: 20px;
+  color: var(--text-color);
+  background: var(--surface-background);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 35%);
+  text-align: center;
+}
+
+.alarm-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+  backdrop-filter: blur(2px);
+}
+
+.alarm-dialog-label {
+  margin: 0 0 4px;
+  color: var(--alarm-fired-color);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.alarm-dialog h2 {
+  margin-bottom: 8px;
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+}
+
+#alarm-dialog-message {
+  margin: 0 0 22px;
+  color: var(--muted-color);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.important-alarm-tasks {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.important-alarm-tasks > p:first-child {
+  margin: 0;
+  color: var(--muted-color);
+  text-align: center;
+}
+
+.important-alarm-tasks label {
+  margin: 4px 0 0;
+}
+
+.important-alarm-tasks input {
+  min-height: 48px;
+}
+
+#alarm-phrase {
+  color: var(--heading-color);
+}
+
+.alarm-task-status {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--alarm-fired-color);
+  font-weight: 700;
+  text-align: center;
+}
+
+.alarm-dialog-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 9px;
-  color: #68330b;
-  background: #fff0cf;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.alarm-dialog-actions button {
+  min-width: 180px;
+  min-height: 52px;
+  margin: 0;
+  padding: 8px 14px;
   font-weight: 700;
 }
 
-.alarm-alert p {
-  margin: 0;
+.alarm-dialog-snooze {
+  border: 1px solid var(--border-color);
+  color: var(--text-color);
+  background: var(--soft-background);
 }
 
-.alarm-alert button {
-  flex-shrink: 0;
-  min-height: 38px;
-  margin: 0;
-  padding: 6px 12px;
-  background: #8a3c12;
+.alarm-dialog-snooze:hover {
+  background: var(--border-color);
 }
 
-.alarm-alert button:hover {
-  background: #6f2e0c;
+.alarm-dialog-stop {
+  background: #9a3e3e;
+}
+
+.alarm-dialog-stop:hover {
+  background: #7f2e2e;
 }
 
 .ringtone-help {
   margin: 0 0 10px;
-  color: #536b79;
+  color: var(--muted-color);
   font-size: 0.95rem;
 }
 
@@ -500,7 +739,7 @@ button:hover {
   justify-content: space-between;
   gap: 12px;
   padding: 14px;
-  border: 1px solid #d5e2e8;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   overflow-wrap: anywhere;
 }
@@ -514,42 +753,65 @@ button:hover {
   margin-left: 8px;
   padding: 1px 8px;
   border-radius: 999px;
-  color: #455b68;
-  background: #e7eef2;
+  color: var(--priority-text);
+  background: var(--priority-background);
   font-size: 0.75rem;
   font-weight: 700;
   vertical-align: middle;
 }
 
 .alarm-priority-important {
-  color: #76320b;
-  background: #ffe2bd;
+  color: var(--important-priority-text);
+  background: var(--important-priority-background);
 }
 
 .alarm-date {
   display: block;
   margin-top: 3px;
-  color: #536b79;
+  color: var(--muted-color);
   font-size: 0.92rem;
 }
 
 .alarm-ringtone {
   display: block;
   margin-top: 2px;
-  color: #536b79;
+  color: var(--muted-color);
   font-size: 0.88rem;
+}
+
+.alarm-repeat {
+  display: block;
+  margin-top: 2px;
+  color: var(--repeat-color);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.alarm-streak {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 3px 8px;
+  border: 2px solid #78d22f;
+  border-radius: 6px;
+  color: #c8ff6a;
+  background: #15313c;
+  box-shadow: 0 3px 0 #457c20;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: 0.08em;
 }
 
 .alarm-fired {
   flex: 0 0 auto;
-  color: #8a4c13;
+  color: var(--alarm-fired-color);
   font-size: 0.85rem;
   font-weight: 700;
 }
 
 .empty-message {
   margin: 0;
-  color: #536b79;
+  color: var(--muted-color);
 }
 
 [hidden] {
@@ -603,9 +865,16 @@ button:hover {
     gap: 4px;
   }
 
-  .alarm-alert {
-    align-items: flex-start;
+  .alarm-dialog {
+    padding: 22px;
+  }
+
+  .alarm-dialog-actions {
     flex-direction: column;
+  }
+
+  .alarm-dialog-actions button {
+    width: 100%;
   }
 
   .app-header {
@@ -626,5 +895,512 @@ button:hover {
 
   .tagline {
     font-size: 0.9rem;
+  }
+}
+
+body {
+  font-family: var(--font-body);
+  background:
+    radial-gradient(ellipse at 10% 0%, rgb(255 154 139 / 14%), transparent 36rem),
+    var(--page-background);
+}
+
+main {
+  width: min(100%, 1280px);
+  margin: 0 auto;
+  gap: 16px;
+}
+
+.app-header {
+  grid-template-areas:
+    "heading clock"
+    "ringtone ringtone";
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.75fr);
+  gap: 16px;
+  align-items: stretch;
+  margin-bottom: 0;
+}
+
+.app-heading {
+  grid-area: heading;
+  align-self: stretch;
+  padding: clamp(8px, 2vw, 22px) 0;
+}
+
+.clock-card {
+  grid-area: clock;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  background: var(--clock-background);
+  box-shadow: var(--card-shadow);
+}
+
+.app-header .ringtone-card {
+  grid-area: ringtone;
+  padding: 20px 24px;
+}
+
+.app-header .ringtone-card,
+.alarm-card,
+.alarms-section {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  background: var(--surface-background);
+  box-shadow: var(--card-shadow);
+}
+
+h1,
+h2,
+.clock {
+  font-family: var(--font-display);
+  letter-spacing: -0.025em;
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 3.2rem);
+}
+
+h2 {
+  font-size: clamp(1.3rem, 3vw, 1.65rem);
+}
+
+.time-greeting {
+  margin: 10px 0 0;
+  color: var(--alarm-fired-color);
+  font-size: clamp(1.15rem, 3vw, 1.45rem);
+  font-weight: 800;
+}
+
+.tagline {
+  margin-top: 6px;
+  font-size: 1rem;
+}
+
+.notification-help,
+.theme-help {
+  font-size: 0.84rem;
+}
+
+.streak-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.streak-stat {
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  background: var(--soft-background);
+  box-shadow: none;
+}
+
+.streak-stat-label {
+  color: var(--muted-color);
+  font-size: 0.68rem;
+}
+
+.streak-stat-value {
+  color: var(--heading-color);
+  font-size: 1.05rem;
+}
+
+.theme-controls {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 16px;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  background: var(--surface-background);
+}
+
+.theme-controls button {
+  min-width: 112px;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: 0.9rem;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.theme-controls #light-mode-button::before {
+  content: "☀️ ";
+}
+
+.theme-controls #dark-mode-button::before {
+  content: "🌙 ";
+}
+
+.theme-controls button[aria-pressed="true"] {
+  color: #382f42;
+  background: var(--accent-color);
+  box-shadow: 0 3px 10px rgb(255 154 139 / 25%);
+}
+
+.theme-controls button:not([aria-pressed="true"]) {
+  color: var(--text-color);
+  background: transparent;
+}
+
+.theme-controls button:not([aria-pressed="true"]):hover {
+  background: var(--soft-background);
+}
+
+.clock-details {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.clock {
+  font-size: clamp(2rem, 5vw, 3.3rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.clock-date,
+.section-label {
+  color: var(--clock-muted);
+}
+
+.next-alarm-countdown {
+  margin: 4px 0 0;
+  color: var(--clock-muted);
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.alarm-card,
+.alarms-section {
+  margin-top: 0;
+  padding: clamp(20px, 3vw, 30px);
+}
+
+form {
+  gap: 14px;
+}
+
+label,
+.priority-picker legend,
+.ringtone-picker legend {
+  color: var(--heading-color);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]) {
+  min-height: 52px;
+  padding: 10px 14px;
+  border-color: var(--input-border);
+  border-radius: var(--radius-control);
+  background: var(--input-background);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #db776e;
+}
+
+button {
+  min-height: 52px;
+  padding: 10px 18px;
+  border-radius: var(--radius-pill);
+  color: #382f42;
+  background: var(--accent-color);
+  box-shadow: 0 4px 12px rgb(218 113 105 / 13%);
+  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+button:hover {
+  background: #ff887f;
+  box-shadow: 0 6px 16px rgb(218 113 105 / 21%);
+  transform: translateY(-1px);
+}
+
+button:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+
+.alarm-card form > button[type="submit"] {
+  min-width: 150px;
+}
+
+.app-header .ringtone-card .ringtone-controls button,
+.tone-option button,
+.tone-option-actions button,
+.important-ringtone-choice button,
+.alarm-actions button,
+.delete-button {
+  min-height: 48px;
+  border-radius: var(--radius-pill);
+}
+
+.ringtone-card #custom-ringtone-name,
+.ringtone-card #custom-ringtone-file {
+  min-height: 48px;
+  font-size: 0.95rem;
+}
+
+.ringtone-card #custom-ringtone-file::file-selector-button {
+  min-height: 36px;
+  border-radius: var(--radius-pill);
+  color: #382f42;
+  background: var(--accent-color);
+}
+
+.alarm-card,
+.alarms-section,
+.app-header .ringtone-card {
+  border-color: var(--border-color);
+}
+
+.priority-picker,
+.ringtone-picker,
+.important-ringtone-choice {
+  border-color: var(--border-color);
+  border-radius: 20px;
+}
+
+.tone-option,
+.custom-ringtone-group {
+  border-color: var(--border-color);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--soft-background) 48%, transparent);
+}
+
+.alarm-item {
+  padding: 18px;
+  border: 1px solid var(--border-color);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--soft-background) 45%, transparent);
+  box-shadow: 0 5px 18px rgb(28 22 38 / 4%);
+}
+
+.alarm-priority,
+.alarm-priority-important {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.alarm-streak {
+  padding: 5px 12px;
+  border: 1px solid rgb(255 224 130 / 42%);
+  border-radius: var(--radius-pill);
+  color: var(--heading-color);
+  background: color-mix(in srgb, var(--highlight-color) 20%, var(--surface-background));
+  box-shadow: none;
+  letter-spacing: 0.04em;
+}
+
+.alarm-dialog {
+  width: min(92vw, 560px);
+  padding: clamp(22px, 5vw, 36px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-card);
+  background: var(--surface-background);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 35%);
+}
+
+.alarm-dialog[data-alarm-priority="important"] {
+  border-color: rgb(255 255 255 / 54%);
+  color: #382c43;
+  background: linear-gradient(145deg, #fad0c4 0%, #ffb6ab 44%, #ffd1d8 100%);
+}
+
+.alarm-dialog[data-alarm-priority="important"] h2,
+.alarm-dialog[data-alarm-priority="important"] label,
+.alarm-dialog[data-alarm-priority="important"] #alarm-phrase {
+  color: #382c43;
+}
+
+.alarm-dialog[data-alarm-priority="important"] #alarm-dialog-message,
+.alarm-dialog[data-alarm-priority="important"] .important-alarm-tasks > p:first-child {
+  color: #594558;
+}
+
+.alarm-dialog::backdrop {
+  background: rgb(15 17 34 / 72%);
+  backdrop-filter: blur(5px);
+}
+
+.alarm-dialog-actions {
+  align-items: center;
+  gap: 12px;
+}
+
+.alarm-dialog-actions button {
+  min-width: 0;
+  min-height: 56px;
+  border-radius: var(--radius-pill);
+}
+
+.alarm-dialog-snooze {
+  min-width: 160px !important;
+  min-height: 48px !important;
+  color: var(--text-color);
+  background: var(--soft-background);
+  box-shadow: none;
+}
+
+.alarm-dialog-snooze:hover {
+  background: var(--border-color);
+}
+
+.alarm-dialog-stop {
+  color: #fff8ee;
+  background: #a64e58;
+}
+
+.alarm-dialog-stop:hover {
+  background: #8e3f4b;
+}
+
+.alarm-wake-slider-wrap {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin: 8px 0 16px;
+  color: var(--heading-color);
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.alarm-wake-slider {
+  width: 100%;
+  height: 58px;
+  margin: 0;
+  padding: 8px;
+  appearance: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #ff9a8b, #ff6a88, #ff99ac);
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.alarm-wake-slider:active {
+  cursor: grabbing;
+}
+
+.alarm-wake-slider::-webkit-slider-thumb {
+  width: 44px;
+  height: 44px;
+  appearance: none;
+  border: 3px solid #fff8ee;
+  border-radius: 50%;
+  background: #9c5267;
+  box-shadow: 0 3px 9px rgb(50 34 56 / 25%);
+}
+
+.alarm-wake-slider::-moz-range-thumb {
+  width: 38px;
+  height: 38px;
+  border: 3px solid #fff8ee;
+  border-radius: 50%;
+  background: #9c5267;
+  box-shadow: 0 3px 9px rgb(50 34 56 / 25%);
+}
+
+.important-alarm-tasks {
+  padding: 16px;
+  border: 1px solid rgb(56 44 67 / 15%);
+  border-radius: 22px;
+  background: rgb(255 248 238 / 46%);
+}
+
+.important-alarm-tasks input {
+  border-color: rgb(56 44 67 / 18%);
+  background: rgb(255 250 244 / 90%);
+}
+
+.alarm-task-status {
+  color: #8e3f4b;
+}
+
+.app-status,
+.ringtone-status {
+  min-height: 1.5em;
+}
+
+.empty-message {
+  padding: 22px;
+  border: 1px dashed var(--border-color);
+  border-radius: 22px;
+  color: var(--muted-color);
+  background: color-mix(in srgb, var(--soft-background) 45%, transparent);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .app-header {
+    grid-template-areas:
+      "heading"
+      "clock"
+      "ringtone";
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-heading {
+    padding: 4px 0;
+  }
+}
+
+@media (max-width: 620px) {
+  main {
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .app-header {
+    gap: 12px;
+  }
+
+  .app-header .ringtone-card,
+  .alarm-card,
+  .alarms-section {
+    padding: 20px;
+  }
+
+  .alarm-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .alarm-actions button {
+    flex: 1 1 100px;
+  }
+
+  .alarm-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .alarm-dialog-snooze {
+    width: auto !important;
+  }
+
+  .alarm-dialog-actions button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }
